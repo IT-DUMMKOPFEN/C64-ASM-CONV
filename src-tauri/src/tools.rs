@@ -161,14 +161,42 @@ fn find_jar() -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
-/// Fill in what is empty or gone.
+/// The ACME ("acme") or 64tass ("64tass") that comes with the app, next to it.
+fn built_in(name: &str) -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let p = exe
+        .parent()?
+        .join(format!("asmconv-{name}{}", std::env::consts::EXE_SUFFIX));
+    p.is_file().then(|| p.to_string_lossy().to_string())
+}
+
+/// The included programs are saved as "nothing entered": the path of an
+/// AppImage is another one at every start.
+pub fn forget_built_in(t: &mut Tools) {
+    for (p, n) in [(&mut t.acme, "acme"), (&mut t.tass, "64tass")] {
+        if Some(&*p) == built_in(n).as_ref() {
+            p.clear();
+        }
+    }
+}
+
+/// What the user has installed.
+pub fn installed() -> Tools {
+    Tools {
+        acme: find("acme").unwrap_or_default(),
+        tass: find("64tass").unwrap_or_default(),
+        ..Default::default()
+    }
+}
+
+/// Fill in what is empty or gone: the included programs, then installed ones.
 pub fn detect(t: &mut Tools) {
     let gone = |p: &str| p.is_empty() || !Path::new(p).is_file();
     if gone(&t.acme) {
-        t.acme = find("acme").unwrap_or_default();
+        t.acme = built_in("acme").or_else(|| find("acme")).unwrap_or_default();
     }
     if gone(&t.tass) {
-        t.tass = find("64tass").unwrap_or_default();
+        t.tass = built_in("64tass").or_else(|| find("64tass")).unwrap_or_default();
     }
     if gone(&t.java) {
         t.java = find("java").unwrap_or_default();
@@ -233,6 +261,7 @@ pub fn assemble(
     main: &str,
     inc: Option<&Path>,
     tass_plain: bool,
+    acme_lib: Option<&Path>,
 ) -> (Run, Vec<u8>) {
     let out = dir.join("asmconv-out.prg");
     let go = |case: bool| -> Option<Command> {
@@ -241,6 +270,12 @@ pub fn assemble(
             Dialect::Acme if !t.acme.is_empty() => {
                 let mut c = Command::new(&t.acme);
                 c.args(["-f", "cbm", "-o"]).arg(&out);
+                // !source <cbm/...> of the included ACME
+                if let (Some(l), None) = (acme_lib, std::env::var_os("ACME")) {
+                    if Some(&t.acme) == built_in("acme").as_ref() {
+                        c.env("ACME", l);
+                    }
+                }
                 if let Some(i) = inc {
                     c.arg("-I").arg(i);
                 }

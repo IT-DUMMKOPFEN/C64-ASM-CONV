@@ -70,6 +70,21 @@ jobs:
 
       - run: npm install
 
+      - name: Build ACME and 64tass, test them with the core
+        shell: bash
+        run: |
+          set -e
+          T="${{ matrix.target }}"
+          T="${T:-$(rustc -vV | sed -n 's/^host: //p' | tr -d '\r')}"
+          tools/build_assemblers.sh "$T"
+          E=""; [ "${{ matrix.os }}" = Windows ] && E=".exe"
+          mkdir -p own
+          cp "src-tauri/bin/asmconv-acme-$T$E" "own/acme$E"
+          cp "src-tauri/bin/asmconv-64tass-$T$E" "own/64tass$E"
+          export PATH="$PWD/own:$PATH"
+          which acme 64tass
+          cargo test -p asmconv-core --release
+
       - name: Build
         uses: tauri-apps/tauri-action@v0
         with:
@@ -103,10 +118,13 @@ jobs:
               A="C64-ASM-CONV"
               mkdir -p "app/$A"
               cp target/release/c64-asm-conv "app/$A/c64-asm-conv"
-              chmod +x "app/$A/c64-asm-conv"
+              cp target/release/asmconv-acme target/release/asmconv-64tass "app/$A/"
+              cp -r vendor/acme/ACME_Lib "app/$A/ACME_Lib"
+              cp -r target/release/licenses "app/$A/licenses"
+              chmod +x "app/$A/c64-asm-conv" "app/$A"/asmconv-*
               cp src-tauri/icons/icon.png "app/$A/c64-asm-conv.png"
               printf '[Desktop Entry]\nType=Application\nName=C64-ASM-CONV\nComment=C64 assembler translator\nExec=c64-asm-conv\nIcon=c64-asm-conv\nCategories=Development;\nTerminal=false\n' > "app/$A/c64-asm-conv.desktop"
-              printf 'C64-ASM-CONV %s - Linux App\n\nStarten / Start:  ./c64-asm-conv\n\nBenoetigt / Requires: libwebkit2gtk-4.1 (z. B. / e.g. sudo apt install libwebkit2gtk-4.1-0)\nDone by IT-DUMMKOPFEN - MIT License\n' "$VER" > "app/$A/LIESMICH.txt"
+              printf 'C64-ASM-CONV %s - Linux App\n\nStarten / Start:  ./c64-asm-conv\n\nBenoetigt / Requires: libwebkit2gtk-4.1 (z. B. / e.g. sudo apt install libwebkit2gtk-4.1-0)\nACME und 64tass sind eigene Programme unter der GPL, siehe / separate programs under the GPL, see: licenses\nDone by IT-DUMMKOPFEN - MIT License\n' "$VER" > "app/$A/LIESMICH.txt"
               tar -C app -czf "dist/${N}_Linux_x64_App.tar.gz" "$A"
               ;;
           esac
@@ -146,5 +164,7 @@ jobs:
 
             macOS: Die App ist nicht signiert. Nach dem Kopieren nach „Programme“ einmal im Terminal / The app is not signed. After copying it to Applications run once:
             `xattr -cr /Applications/C64-ASM-CONV.app`
+
+            Enthält ACME (Marco Baye) und 64tass (Zsolt Kajtár), beide GPL-2.0-or-later. Ihr Quelltext liegt unter `vendor/` in „Source code“ dieses Releases. / Includes ACME and 64tass, both GPL-2.0-or-later. Their source is in `vendor/` of this release's "Source code".
 
             Done by IT-DUMMKOPFEN · MIT License

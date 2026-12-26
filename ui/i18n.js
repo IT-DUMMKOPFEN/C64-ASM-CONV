@@ -81,7 +81,7 @@ const ASM_DE = `
 <p><b>Pfade:</b></p>${paths([["apt", P_LINUX], ["Homebrew", P_BREW]])}
 </details>
 <p><b>Für Bastler:</b> Beide sind Open Source und lassen sich unter macOS und Linux mit <code>make</code> bauen. Lege sie nach <code>~/acme</code> und <code>~/64tass</code>, dann findet die App sie. <button class="small" data-page="acme-src">ACME</button> <button class="small" data-page="tass-src">64tass</button></p>
-<p>Die App sucht an all diesen Stellen selbst. Liegt ein Assembler woanders, trag ihn unter <b>Einstellungen</b> ein. Im Terminal zeigt <code>which acme</code> den Pfad, unter Windows <code>where acme</code>, falls er im <code>PATH</code> steht.</p>
+<p>Danach unten auf <b>Neu suchen</b> klicken und den gefundenen Assembler wählen. Liegt er woanders, trag ihn unter <b>Einstellungen</b> ein. Ein leeres Feld nimmt den eingebauten. Im Terminal zeigt <code>which acme</code> den Pfad, unter Windows <code>where acme</code>, falls er im <code>PATH</code> steht.</p>
 <div class="kick-state" data-kind="asm"></div>`;
 const ASM_EN = `
 <details data-os="mac"><summary>macOS (Silicon and Intel) with Homebrew</summary>
@@ -120,7 +120,7 @@ const ASM_EN = `
 <p><b>Paths:</b></p>${paths([["apt", P_LINUX], ["Homebrew", P_BREW]])}
 </details>
 <p><b>For tinkerers:</b> both are open source and can be built with <code>make</code> on macOS and Linux. Put them into <code>~/acme</code> and <code>~/64tass</code> and the app finds them. <button class="small" data-page="acme-src">ACME</button> <button class="small" data-page="tass-src">64tass</button></p>
-<p>The app looks in all these places by itself. If an assembler is somewhere else, enter it under <b>Settings</b>. <code>which acme</code> shows the path in a terminal, on Windows <code>where acme</code> if it is in the <code>PATH</code>.</p>
+<p>Then click <b>Search again</b> below and choose the assembler that was found. If it is somewhere else, enter it under <b>Settings</b>. An empty field uses the included one. <code>which acme</code> shows the path in a terminal, on Windows <code>where acme</code> if it is in the <code>PATH</code>.</p>
 <div class="kick-state" data-kind="asm"></div>`;
 
 const I18N = {
@@ -144,23 +144,22 @@ const I18N = {
     v_missing: "{t} ist nicht eingerichtet", v_src: "Das Original lässt sich mit {t} nicht assemblieren", v_dst: "Die Übersetzung lässt sich mit {t} nicht assemblieren",
     v_setup: "Einrichten …", v_log: "Meldungen …",
     set_head: "Einstellungen", set_tools: "Assembler für „Prüfen“",
-    set_hint: "Nur für die Prüfung nötig. Leere Felder werden automatisch gesucht. Kick Assembler braucht zusätzlich Java.",
+    set_hint: "ACME und 64tass sind eingebaut. Trag hier nur etwas ein, wenn du eigene nehmen willst. Kick Assembler braucht KickAss.jar und Java.",
     pick: "Wählen …", set_opts: "Übersetzung",
     opt_header: "Kopfzeile mit Assembler-Befehl einfügen", opt_follow: "Eingebundene Dateien mit übersetzen",
     opt_plain: "64tass-Quellen ohne <code>-a</code> lesen (Text als ASCII statt PETSCII)",
     hist_head: "Verlauf", hist_empty: "Noch keine Übersetzungen.", hist_hint: "Die letzten 100 Übersetzungen, nur auf diesem Computer gespeichert.",
     hist_open: "Öffnen", hist_del: "Löschen", hist_clear: "Verlauf leeren", hist_sure: "Wirklich alles löschen?", ok_checked: "byte-identisch", bad_checked: "Abweichung",
     n_todo: "{n} zu tun", n_warn: "{n} prüfen",
-    a_ok: "ACME gefunden", a_no: "ACME nicht gefunden", s_ok: "64tass gefunden", s_no: "64tass nicht gefunden", rescan: "Neu suchen", inst: "Assembler installieren …", copied_cmd: "Befehl kopiert",
+    a_ok: "ACME:", a_no: "ACME nicht gefunden", s_ok: "64tass:", s_no: "64tass nicht gefunden", built: "eingebaut", use_own: "{p} benutzen", use_built: "Eingebautes benutzen", rescan: "Neu suchen", inst: "Eigene installieren …", copied_cmd: "Befehl kopiert",
     k_ok: "KickAss.jar gefunden", k_no: "KickAss.jar noch nicht eingerichtet", j_ok: "Java gefunden", j_no: "Java nicht gefunden",
     k_saved: "KickAss.jar eingetragen: {p}", start: "Los geht’s",
     welcome_html: `
 <h2>Willkommen bei C64-ASM-CONV</h2>
 <p>Zum <b>Übersetzen</b> brauchst du nichts weiter: Quelltext links einfügen, Ziel wählen, fertig.</p>
-<p>Nur der Knopf <b>Prüfen</b> nutzt die Assembler auf deinem Computer. Sie sind nicht enthalten und werden einmal eingerichtet:</p>
-<h3>ACME und 64tass installieren</h3>${ASM_DE}
-<h3>KickAss.jar einrichten</h3>
-<p>Kick Assembler ist aus Lizenzgründen nicht enthalten.</p>${KICK_DE}
+<p>Der Knopf <b>Prüfen</b> assembliert Original und Übersetzung und vergleicht jedes Byte. <b>ACME und 64tass sind eingebaut</b>, das geht sofort.</p>
+<p>Nur <b>Kick Assembler</b> ist aus Lizenzgründen nicht enthalten. Wenn du ihn beim Prüfen brauchst, richte ihn einmal ein:</p>
+<h3>KickAss.jar einrichten</h3>${KICK_DE}
 <p class="hint">Diese Anleitung findest du jederzeit unter <b>Anleitung</b>.</p>`,
     help_html: `
 <h2>Anleitung</h2>
@@ -173,11 +172,11 @@ const I18N = {
 </ol>
 <p>Mit <b>⇄</b> wird das Ergebnis zur neuen Quelle und zurück übersetzt.</p>
 <h3>Prüfen</h3>
-<p><b>Prüfen</b> assembliert Original und Übersetzung mit den Assemblern auf deinem Computer und vergleicht jedes Byte. Unter <b>Einstellungen</b> trägst du ein, wo <code>acme</code>, <code>64tass</code> und <code>KickAss.jar</code> liegen.</p>
-<h3>ACME und 64tass installieren</h3>
-<p>Nur nötig, wenn du <b>prüfen</b> willst und sie noch nicht hast.</p>${ASM_DE}
+<p><b>Prüfen</b> assembliert Original und Übersetzung und vergleicht jedes Byte. <b>ACME 0.97</b> und <b>64tass 1.59</b> sind eingebaut, auch die ACME-Bibliothek (<code>!source &lt;cbm/…&gt;</code>). Nur <code>KickAss.jar</code> musst du selbst holen.</p>
 <h3>KickAss.jar einrichten</h3>
 <p>Nur nötig, wenn du KickAss-Quelltexte <b>prüfen</b> willst. Übersetzen geht ohne.</p>${KICK_DE}
+<h3 id="own">Eigenes ACME oder 64tass benutzen</h3>
+<p>Nicht nötig, beide sind eingebaut. Willst du sie auch im Terminal oder eine andere Version nehmen, installierst du sie so:</p>${ASM_DE}
 <h3>Hinweise</h3>
 <ul>
 <li><b class="error">Zu tun</b>: Die Zeile konnte nicht übersetzt werden. Die Stelle ist im Ergebnis mit <code>TODO</code> markiert.</li>
@@ -198,11 +197,11 @@ const I18N = {
 </ul>
 <h3>Grenzen</h3>
 <p>Nicht übersetzt werden: KickAss-Segmente, <code>.struct</code>, <code>.define</code>, <code>.disk</code>, <code>.file</code>, <code>LoadPicture</code>, <code>Hashtable</code> und Plugins, 64tass-Strukturen und längere Funktionen, eigene Zeichentabellen und der 65816. Solche Stellen erscheinen immer unter „Zu tun“.</p>`,
-    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.4</p>
+    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.5</p>
 <p>Übersetzt C64-Quelltexte zwischen ACME, 64tass und Kick Assembler, in alle Richtungen.</p><p>Done by IT-DUMMKOPFEN<br>MIT-Lizenz</p>
 <p><code>github.com/IT-DUMMKOPFEN/C64-ASM-CONV</code></p>
-<h3>Versionen</h3><ul><li><b>0.4</b> (Dezember 2026): Anleitung zum Installieren von ACME und 64tass für macOS, Windows und Linux, mit Homebrew und allen Pfaden. Die App findet die Assembler an mehr Stellen.</li><li><b>0.3</b> (Dezember 2026): Anleitung für KickAss.jar beim ersten Start, in der Hilfe und mit Erklärung in der Info. KickAss.jar lässt sich ins Fenster ziehen.</li><li><b>0.2</b> (Dezember 2026): mit dem echten Kick Assembler 5.25 geprüft und verbessert. KickAss-Pseudokommandos mit <code>getType()</code>, Namensräume, Koala-Bilder, Dateien in Unterordnern, 64tass-Blöcke nach KickAss.</li><li><b>0.1</b> (Dezember 2026): erste Version. Alle sechs Richtungen, eingebundene Dateien, Byte-Vergleich, Verlauf, Deutsch und Englisch, Tag und Nacht.</li></ul>
-<h3>Die Assembler</h3><p>ACME von Marco Baye · 64tass von Zsolt Kajtár (soci) · Kick Assembler von Mads Nielsen<br>Sie sind nicht enthalten und gehören ihren Autoren.</p>
+<h3>Versionen</h3><ul><li><b>0.5</b> (Dezember 2026): ACME und 64tass sind eingebaut, Prüfen geht ohne Installation. Eigene Versionen lassen sich weiter wählen.</li><li><b>0.4</b> (Dezember 2026): Anleitung zum Installieren von ACME und 64tass für macOS, Windows und Linux, mit Homebrew und allen Pfaden. Die App findet die Assembler an mehr Stellen.</li><li><b>0.3</b> (Dezember 2026): Anleitung für KickAss.jar beim ersten Start, in der Hilfe und mit Erklärung in der Info. KickAss.jar lässt sich ins Fenster ziehen.</li><li><b>0.2</b> (Dezember 2026): mit dem echten Kick Assembler 5.25 geprüft und verbessert. KickAss-Pseudokommandos mit <code>getType()</code>, Namensräume, Koala-Bilder, Dateien in Unterordnern, 64tass-Blöcke nach KickAss.</li><li><b>0.1</b> (Dezember 2026): erste Version. Alle sechs Richtungen, eingebundene Dateien, Byte-Vergleich, Verlauf, Deutsch und Englisch, Tag und Nacht.</li></ul>
+<h3>Die Assembler</h3><p>ACME von Marco Baye · 64tass von Zsolt Kajtár (soci) · Kick Assembler von Mads Nielsen</p><p><b>ACME 0.97</b> und <b>64tass 1.59</b> sind als eigene Programme eingebaut. Sie stehen unter der GNU GPL (Version 2 oder neuer), nicht unter der MIT-Lizenz dieser App. Die Lizenztexte liegen im Ordner <code>licenses</code> der App, der Quelltext im Ordner <code>vendor</code> auf GitHub.</p>
 <h3>Warum ist KickAss.jar nicht dabei?</h3><p>Kick Assembler ist kostenlos, aber nicht Open Source. Die Rechte liegen bei Mads Nielsen, und eine Erlaubnis zur Weitergabe ist uns nicht bekannt. Deshalb lädt jeder die Datei selbst von der offiziellen Seite. Wie das geht, steht in der <b>Anleitung</b>. Deine mit KickAss erstellten Programme betrifft das nicht.</p></div>`,
   },
   en: {
@@ -225,23 +224,22 @@ const I18N = {
     v_missing: "{t} is not set up", v_src: "{t} cannot assemble the original", v_dst: "{t} cannot assemble the translation",
     v_setup: "Set up …", v_log: "Messages …",
     set_head: "Settings", set_tools: "Assemblers for \"Check\"",
-    set_hint: "Only needed for checking. Empty fields are searched automatically. Kick Assembler also needs Java.",
+    set_hint: "ACME and 64tass are included. Only enter something here if you want to use your own. Kick Assembler needs KickAss.jar and Java.",
     pick: "Choose …", set_opts: "Translation",
     opt_header: "Add a header with the assembler command", opt_follow: "Translate included files too",
     opt_plain: "Read 64tass sources without <code>-a</code> (text is ASCII, not PETSCII)",
     hist_head: "History", hist_empty: "No translations yet.", hist_hint: "The last 100 translations, stored on this computer only.",
     hist_open: "Open", hist_del: "Delete", hist_clear: "Clear history", hist_sure: "Really delete everything?", ok_checked: "identical bytes", bad_checked: "difference",
     n_todo: "{n} to do", n_warn: "{n} to check",
-    a_ok: "ACME found", a_no: "ACME not found", s_ok: "64tass found", s_no: "64tass not found", rescan: "Search again", inst: "Install assemblers …", copied_cmd: "Command copied",
+    a_ok: "ACME:", a_no: "ACME not found", s_ok: "64tass:", s_no: "64tass not found", built: "included", use_own: "Use {p}", use_built: "Use the included one", rescan: "Search again", inst: "Install your own …", copied_cmd: "Command copied",
     k_ok: "KickAss.jar found", k_no: "KickAss.jar not set up yet", j_ok: "Java found", j_no: "Java not found",
     k_saved: "KickAss.jar set up: {p}", start: "Let's go",
     welcome_html: `
 <h2>Welcome to C64-ASM-CONV</h2>
 <p>You need nothing else to <b>translate</b>: paste a source on the left, choose the target, done.</p>
-<p>Only the <b>Check</b> button uses the assemblers on your computer. They are not included and are set up once:</p>
-<h3>Install ACME and 64tass</h3>${ASM_EN}
-<h3>Set up KickAss.jar</h3>
-<p>Kick Assembler is not included for licence reasons.</p>${KICK_EN}
+<p>The <b>Check</b> button assembles the original and the translation and compares every byte. <b>ACME and 64tass are included</b>, so this works at once.</p>
+<p>Only <b>Kick Assembler</b> is not included, for licence reasons. If you need it for checking, set it up once:</p>
+<h3>Set up KickAss.jar</h3>${KICK_EN}
 <p class="hint">You can find this guide at any time under <b>Manual</b>.</p>`,
     help_html: `
 <h2>Manual</h2>
@@ -254,11 +252,11 @@ const I18N = {
 </ol>
 <p><b>⇄</b> makes the result the new source and translates it back.</p>
 <h3>Check</h3>
-<p><b>Check</b> assembles the original and the translation with the assemblers on your computer and compares every byte. Under <b>Settings</b> you enter where <code>acme</code>, <code>64tass</code> and <code>KickAss.jar</code> are.</p>
-<h3>Install ACME and 64tass</h3>
-<p>Only needed if you want to <b>check</b> and do not have them yet.</p>${ASM_EN}
+<p><b>Check</b> assembles the original and the translation and compares every byte. <b>ACME 0.97</b> and <b>64tass 1.59</b> are included, with the ACME library (<code>!source &lt;cbm/…&gt;</code>). You only have to get <code>KickAss.jar</code> yourself.</p>
 <h3>Set up KickAss.jar</h3>
 <p>Only needed if you want to <b>check</b> KickAss sources. Translating works without it.</p>${KICK_EN}
+<h3 id="own">Use your own ACME or 64tass</h3>
+<p>Not necessary, both are included. If you want them in the terminal too, or another version, install them like this:</p>${ASM_EN}
 <h3>Notes</h3>
 <ul>
 <li><b class="error">To do</b>: the line could not be translated. The place is marked <code>TODO</code> in the result.</li>
@@ -279,11 +277,11 @@ const I18N = {
 </ul>
 <h3>Limits</h3>
 <p>Not translated: KickAss segments, <code>.struct</code>, <code>.define</code>, <code>.disk</code>, <code>.file</code>, <code>LoadPicture</code>, <code>Hashtable</code> and plugins, 64tass structures and longer functions, custom character tables and the 65816. Such places always appear under "To do".</p>`,
-    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.4</p>
+    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.5</p>
 <p>Translates C64 sources between ACME, 64tass and Kick Assembler, in every direction.</p><p>Done by IT-DUMMKOPFEN<br>MIT License</p>
 <p><code>github.com/IT-DUMMKOPFEN/C64-ASM-CONV</code></p>
-<h3>Versions</h3><ul><li><b>0.4</b> (December 2026): guide for installing ACME and 64tass on macOS, Windows and Linux, with Homebrew and all paths. The app finds the assemblers in more places.</li><li><b>0.3</b> (December 2026): guide for KickAss.jar at the first start and in the manual, with the reason on the info page. KickAss.jar can be dropped on the window.</li><li><b>0.2</b> (December 2026): checked and improved with the real Kick Assembler 5.25. KickAss pseudo commands with <code>getType()</code>, namespaces, Koala pictures, files in subfolders, 64tass blocks to KickAss.</li><li><b>0.1</b> (December 2026): first version. All six directions, included files, byte comparison, history, German and English, day and night.</li></ul>
-<h3>The assemblers</h3><p>ACME by Marco Baye · 64tass by Zsolt Kajtár (soci) · Kick Assembler by Mads Nielsen<br>They are not included and belong to their authors.</p>
+<h3>Versions</h3><ul><li><b>0.5</b> (December 2026): ACME and 64tass are included, checking works without installing anything. Your own versions can still be chosen.</li><li><b>0.4</b> (December 2026): guide for installing ACME and 64tass on macOS, Windows and Linux, with Homebrew and all paths. The app finds the assemblers in more places.</li><li><b>0.3</b> (December 2026): guide for KickAss.jar at the first start and in the manual, with the reason on the info page. KickAss.jar can be dropped on the window.</li><li><b>0.2</b> (December 2026): checked and improved with the real Kick Assembler 5.25. KickAss pseudo commands with <code>getType()</code>, namespaces, Koala pictures, files in subfolders, 64tass blocks to KickAss.</li><li><b>0.1</b> (December 2026): first version. All six directions, included files, byte comparison, history, German and English, day and night.</li></ul>
+<h3>The assemblers</h3><p>ACME by Marco Baye · 64tass by Zsolt Kajtár (soci) · Kick Assembler by Mads Nielsen</p><p><b>ACME 0.97</b> and <b>64tass 1.59</b> are included as separate programs. They are under the GNU GPL (version 2 or later), not under the MIT licence of this app. The licence texts are in the <code>licenses</code> folder of the app, the source is in the <code>vendor</code> folder on GitHub.</p>
 <h3>Why is KickAss.jar not included?</h3><p>Kick Assembler is free of charge but not open source. The rights belong to Mads Nielsen, and we know of no permission to pass it on. So everyone downloads the file from the official page. The <b>Manual</b> shows how. This does not affect the programs you make with KickAss.</p></div>`,
   },
 };

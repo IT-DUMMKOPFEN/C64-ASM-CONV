@@ -283,6 +283,7 @@ async fn verify(app: tauri::AppHandle, job: Job) -> Result<Verdict, String> {
     let r = translate(&job)?;
     let t = load_settings(&app).tools;
     let inc = folder(&job);
+    let lib = acme_lib(&app);
     let base = std::env::temp_dir().join(format!("c64-asm-conv-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (a, b) = (base.join("source"), base.join("result"));
@@ -299,8 +300,8 @@ async fn verify(app: tauri::AppHandle, job: Job) -> Result<Verdict, String> {
         std::fs::write(p, &f.text).map_err(io)?;
     }
     let main = r.files.first().map(|f| f.name.clone()).unwrap_or_default();
-    let (sa, ba) = tools::assemble(&t, src, &a, &job.name, inc.as_deref(), job.tass_plain);
-    let (sb, bb) = tools::assemble(&t, dst, &b, &main, inc.as_deref(), false);
+    let (sa, ba) = tools::assemble(&t, src, &a, &job.name, inc.as_deref(), job.tass_plain, lib.as_deref());
+    let (sb, bb) = tools::assemble(&t, dst, &b, &main, inc.as_deref(), false, lib.as_deref());
     let _ = std::fs::remove_dir_all(&base);
     Ok(tools::compare(sa, &ba, sb, &bb))
 }
@@ -319,6 +320,18 @@ fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(d)
 }
 
+/// The library of the included ACME: beside the program or in the resources.
+fn acme_lib(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("ACME_Lib")));
+    let res = app.path().resource_dir().ok().map(|d| d.join("ACME_Lib"));
+    [beside, res].into_iter().flatten().find(|d| d.is_dir())
+}
+
+#[tauri::command]
+async fn installed_tools() -> Tools {
+    tools::installed()
+}
+
 fn load_settings(app: &tauri::AppHandle) -> Settings {
     let mut s: Settings = data_dir(app)
         .ok()
@@ -335,7 +348,8 @@ async fn get_tools(app: tauri::AppHandle) -> Tools {
 }
 
 #[tauri::command]
-async fn set_tools(app: tauri::AppHandle, tools: Tools) -> Result<Tools, String> {
+async fn set_tools(app: tauri::AppHandle, mut tools: Tools) -> Result<Tools, String> {
+    tools::forget_built_in(&mut tools);
     let s = Settings { tools };
     let b = serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?;
     std::fs::write(data_dir(&app)?.join("settings.json"), b).map_err(|e| e.to_string())?;
@@ -502,6 +516,7 @@ fn main() {
             set_tools,
             pick_tool,
             open_page,
+            installed_tools,
             history_list,
             history_put,
             history_text,

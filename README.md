@@ -6,7 +6,7 @@
 
 C64-ASM-CONV übersetzt C64-Quelltexte zwischen **ACME**, **64tass** und **Kick Assembler**, in alle sechs Richtungen. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 0.4 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 0.5 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app.png)
 
@@ -16,7 +16,7 @@ Version 0.4 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 - **Kommentare und Einrückung** bleiben erhalten
 - **Eingebundene Dateien** (`!source`, `.include`, `#import`) werden mit übersetzt
 - **Hinweise** zu jeder Stelle, die du ansehen solltest, mit Sprung zur Zeile
-- **Prüfen:** Original und Übersetzung mit den installierten Assemblern bauen und Byte für Byte vergleichen
+- **Prüfen:** Original und Übersetzung bauen und Byte für Byte vergleichen, ACME und 64tass sind eingebaut
 - **Verlauf** der letzten 100 Übersetzungen
 - **Tag und Nacht**, Anleitung in der App (`F1`)
 
@@ -37,8 +37,8 @@ Original und Übersetzung mit den echten Assemblern gebaut (ACME 0.97, 64tass 1.
 ## Download
 Fertige Versionen gibt es unter **Releases**. Die macOS-App ist nicht signiert, deshalb einmal `xattr -cr /Applications/C64-ASM-CONV.app` im Terminal ausführen.
 
-## ACME und 64tass installieren
-Nur für **Prüfen** nötig. Homebrew gibt es auf https://brew.sh/, 64tass heißt dort `tass64`. Die App findet die Assembler an diesen Stellen selbst:
+## Eigenes ACME oder 64tass (optional)
+Beide sind eingebaut (ACME 0.97, 64tass 1.59), eine Installation ist nicht nötig. Wer sie auch im Terminal oder in einer anderen Version nutzen will, installiert sie so und wählt sie in der **Anleitung** oder unter **Einstellungen** aus. Homebrew gibt es auf https://brew.sh/, 64tass heißt dort `tass64`. Die App findet die Assembler an diesen Stellen selbst:
 
 | System | Installieren | Pfade |
 |---|---|---|
@@ -62,11 +62,15 @@ Nur für **Prüfen** mit KickAss nötig, Übersetzen geht ohne. Die App zeigt di
 
 Kick Assembler ist kostenlos, aber nicht Open Source. Eine Erlaubnis zur Weitergabe ist uns nicht bekannt, deshalb ist die Datei nicht enthalten.
 
+## Lizenzen
+C64-ASM-CONV steht unter der MIT-Lizenz. Die mitgelieferten Programme **ACME** (Marco Baye) und **64tass** (Zsolt Kajtár) sind eigenständig und stehen unter der GPL-2.0-or-later. Quelltext und Lizenztexte liegen in [`vendor/`](vendor/).
+
 ## Selbst bauen
 Voraussetzungen: Rust (stable), Node.js 20, unter Linux die Tauri-Abhängigkeiten (`libwebkit2gtk-4.1-dev` usw.).
 
 ```sh
 npm install
+tools/build_assemblers.sh   # ACME, 64tass (gcc, Windows: MinGW + Git Bash)
 npm run tauri build
 cargo test -p asmconv-core --release   # braucht acme und 64tass, mit KICKASS_JAR=… auch KickAss
 ```
@@ -87,7 +91,7 @@ C64-ASM-CONV translates C64 sources between **ACME**, **64tass** and **Kick Asse
 - **Comments and indentation** are kept
 - **Included files** (`!source`, `.include`, `#import`) are translated too
 - **Notes** for every place you should look at, with a jump to the line
-- **Check:** builds original and translation with the installed assemblers and compares every byte
+- **Check:** builds original and translation and compares every byte, ACME and 64tass are included
 - **History** of the last 100 translations
 - **Day and night**, manual inside the app (`F1`)
 
@@ -108,8 +112,8 @@ Original and translation were built with the real assemblers (ACME 0.97, 64tass 
 ### Download
 Ready-made versions are under **Releases**. The macOS app is not signed, so run `xattr -cr /Applications/C64-ASM-CONV.app` once in the terminal.
 
-### Install ACME and 64tass
-Only needed for **Check**. Homebrew is at https://brew.sh/ and calls 64tass `tass64`. The app finds the assemblers in these places by itself:
+### Your own ACME or 64tass (optional)
+Both are included (ACME 0.97, 64tass 1.59), you do not have to install them. If you want them in the terminal too, or another version, install them like this and choose them in the **Manual** or under **Settings**. Homebrew is at https://brew.sh/ and calls 64tass `tass64`. The app finds the assemblers in these places by itself:
 
 | System | Install | Paths |
 |---|---|---|
@@ -133,11 +137,15 @@ Only needed for **Check** with KickAss, translating works without it. The app sh
 
 Kick Assembler is free of charge but not open source. We know of no permission to pass it on, so the file is not included.
 
+### Licences
+C64-ASM-CONV is under the MIT licence. The included programs **ACME** (Marco Baye) and **64tass** (Zsolt Kajtár) are separate and under GPL-2.0-or-later. Source and licence texts are in [`vendor/`](vendor/).
+
 ### Build it yourself
 You need Rust (stable), Node.js 20 and, on Linux, the Tauri dependencies (`libwebkit2gtk-4.1-dev` etc.).
 
 ```sh
 npm install
+tools/build_assemblers.sh   # ACME, 64tass (gcc, Windows: MinGW + Git Bash)
 npm run tauri build
 cargo test -p asmconv-core --release   # needs acme and 64tass, with KICKASS_JAR=… KickAss too
 ```

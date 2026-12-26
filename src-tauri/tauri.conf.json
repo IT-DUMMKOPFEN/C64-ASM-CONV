@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "C64-ASM-CONV",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "identifier": "de.itdummkopfen.c64asmconv",
   "build": {
     "frontendDist": "../ui"
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "C64-ASM-CONV 0.4",
+        "title": "C64-ASM-CONV 0.5",
         "width": 1280,
         "height": 840,
         "minWidth": 940,
@@ -38,6 +38,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "externalBin": ["bin/asmconv-acme", "bin/asmconv-64tass"],
+    "resources": {
+      "../vendor/acme/ACME_Lib/": "ACME_Lib/",
+      "../vendor/README.md": "licenses/README.md",
+      "../vendor/acme/docs/COPYING": "licenses/ACME-GPL-2.0.txt",
+      "../vendor/64tass/LICENSE-GPL-2.0": "licenses/64tass-GPL-2.0.txt",
+      "../vendor/64tass/LICENSE-LGPL-2.0": "licenses/64tass-LGPL-2.0.txt",
+      "../vendor/64tass/LICENSE-LGPL-2.1": "licenses/64tass-LGPL-2.1.txt",
+      "../vendor/64tass/LICENSE-my_getopt": "licenses/64tass-my_getopt.txt"
+    },
     "linux": {
       "appimage": { "bundleMediaFramework": false }
     }

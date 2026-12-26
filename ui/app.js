@@ -422,15 +422,20 @@ function ask(html, yes) {
 }
 
 // ------------------------------------------------------------------ KickAss
+/** Is this the ACME or 64tass that comes with the app? */
+const builtIn = (p) => /asmconv-(acme|64tass)(\.exe)?$/i.test(p || "");
 /** Show in the open guide what is found already. */
 async function kickState(tools) {
   if (!document.querySelector("#modal-body .kick-state")) return;
   try {
     const v = tools || await invoke("get_tools");
-    const row = (ok, a, b) => `<div class="${ok ? "yes" : "no"}">${ok ? "✓" : "○"} ${t(ok ? a : b)}${ok ? ` <code>${esc(ok)}</code>` : ""}</div>`;
+    const own = document.querySelector('#modal-body [data-kind="asm"]') ? await invoke("installed_tools") : {};
+    const use = (k) => !k ? "" : !builtIn(v[k]) ? `<button class="small" data-use="${k}" data-path="">${t("use_built")}</button>`
+      : own[k] ? `<button class="small" data-use="${k}" data-path="${esc(own[k])}">${t("use_own", { p: esc(own[k]) })}</button>` : "";
+    const row = (ok, a, b, k) => `<div class="${ok ? "yes" : "no"}">${ok ? "✓" : "○"} ${t(ok ? a : b)}${ok ? (builtIn(ok) ? ` ${t("built")}` : ` <code>${esc(ok)}</code>`) : ""} ${use(k)}</div>`;
     document.querySelectorAll("#modal-body .kick-state").forEach((e) => {
       e.innerHTML = e.dataset.kind === "asm"
-        ? row(v.acme, "a_ok", "a_no") + row(v.tass, "s_ok", "s_no") + `<button class="small" data-rescan="1">${t("rescan")}</button>`
+        ? row(v.acme, "a_ok", "a_no", "acme") + row(v.tass, "s_ok", "s_no", "tass") + `<button class="small" data-rescan="1">${t("rescan")}</button>`
         : row(v.kickass, "k_ok", "k_no") + row(v.java, "j_ok", "j_no");
     });
   } catch (e) { fail(e); }
@@ -455,6 +460,11 @@ function guide(html) {
     if (d.lang) { $("btn-lang").click(); return showWelcome(); }
     try {
       if (d.rescan) await kickState();
+      if (d.use) {
+        const v = await invoke("get_tools");
+        v[d.use] = d.path;
+        await kickState(await invoke("set_tools", { tools: v }));
+      }
       if (d.copy) {
         await navigator.clipboard.writeText(e.target.previousElementSibling.textContent);
         status(t("copied_cmd"), "ok");
@@ -473,8 +483,8 @@ function guide(html) {
 }
 const showInstall = () => {
   showHelp();
-  const x = document.querySelector("#modal-body details[data-os]");
-  if (x) x.previousElementSibling.previousElementSibling.scrollIntoView();
+  const x = $("own");
+  if (x) x.scrollIntoView();
 };
 const showHelp = () => guide(t("help_html"));
 const showWelcome = () => guide(t("welcome_html") + `<div class="right-align"><button data-lang="1">${state.lang === "de" ? "English" : "Deutsch"}</button><button id="m-ok" class="primary">${t("start")}</button></div>`);
@@ -489,7 +499,7 @@ async function showSettings() {
     <label class="check"><input type="checkbox" id="o-follow" ${o.follow ? "checked" : ""}> <span>${t("opt_follow")}</span></label>
     <label class="check"><input type="checkbox" id="o-plain" ${o.plain ? "checked" : ""}> <span>${t("opt_plain")}</span></label>
     <h3>${t("set_tools")}</h3><p class="hint">${t("set_hint")}</p>
-    ${rows.map(([k, n]) => `<div class="row"><label for="p-${k}">${n}</label><input type="text" id="p-${k}" spellcheck="false" value="${esc(tools[k])}"><button data-pick="${k}">${t("pick")}</button></div>`).join("")}
+    ${rows.map(([k, n]) => `<div class="row"><label for="p-${k}">${n}</label><input type="text" id="p-${k}" spellcheck="false" value="${builtIn(tools[k]) ? "" : esc(tools[k])}" placeholder="${k === "acme" || k === "tass" ? t("built") : ""}"><button data-pick="${k}">${t("pick")}</button></div>`).join("")}
     <div class="right-align"><button id="m-inst">${t("inst")}</button><button id="m-ok" class="primary">${t("close")}</button></div>`);
   $("m-inst").onclick = async () => { await put(); showInstall(); };
   const put = async () => {
@@ -497,7 +507,7 @@ async function showSettings() {
       const v = {};
       for (const [k] of rows) v[k] = $("p-" + k).value.trim();
       const r = await invoke("set_tools", { tools: v });
-      for (const [k] of rows) if ($("p-" + k)) $("p-" + k).value = r[k];
+      for (const [k] of rows) if ($("p-" + k)) $("p-" + k).value = builtIn(r[k]) ? "" : r[k];
     } catch (e) { fail(e); }
   };
   for (const [k] of rows) $("p-" + k).onchange = put;
