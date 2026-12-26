@@ -6,7 +6,7 @@
 
 C64-ASM-CONV übersetzt C64-Quelltexte zwischen **ACME**, **64tass** und **Kick Assembler**, in alle sechs Richtungen. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 0.3 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 0.4 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app.png)
 
@@ -36,6 +36,23 @@ Original und Übersetzung mit den echten Assemblern gebaut (ACME 0.97, 64tass 1.
 
 ## Download
 Fertige Versionen gibt es unter **Releases**. Die macOS-App ist nicht signiert, deshalb einmal `xattr -cr /Applications/C64-ASM-CONV.app` im Terminal ausführen.
+
+## ACME und 64tass installieren
+Nur für **Prüfen** nötig. Homebrew gibt es auf https://brew.sh/, 64tass heißt dort `tass64`. Die App findet die Assembler an diesen Stellen selbst:
+
+| System | Installieren | Pfade |
+|---|---|---|
+| macOS Silicon | `brew install acme tass64` | `/opt/homebrew/bin/acme`, `/opt/homebrew/bin/64tass` |
+| macOS Intel | `brew install acme tass64` | `/usr/local/bin/acme`, `/usr/local/bin/64tass` |
+| Mint, Ubuntu, Debian | `sudo apt install acme 64tass` | `/usr/bin/acme`, `/usr/bin/64tass` |
+| Linux mit Homebrew | `brew install acme tass64` | `/home/linuxbrew/.linuxbrew/bin/acme`, `/home/linuxbrew/.linuxbrew/bin/64tass` |
+| Windows 11 | ZIP von [ACME](https://sourceforge.net/projects/acme-crossass/files/win32/) und [64tass](https://sourceforge.net/projects/tass64/files/binaries/) entpacken | nach `C:\acme` und `C:\64tass` |
+
+Andere Wege:
+- **macOS:** ACME als [ZIP](https://sourceforge.net/projects/acme-crossass/files/macOS/) nach `~/acme` entpacken und `xattr -cr ~/acme` ausführen. Homebrew will ACME ab April 2027 nicht mehr anbieten. 64tass gibt es auch bei MacPorts: `sudo port install 64tass`.
+- **Windows:** 64tass mit MSYS2: `pacman -S mingw-w64-ucrt-x86_64-64tass`.
+- **Arch, Fedora:** `sudo pacman -S acme` (64tass im AUR), `sudo dnf install 64tass`.
+- **Quelltext:** beide mit `make` bauen und nach `~/acme` und `~/64tass` legen.
 
 ## KickAss.jar einrichten
 Nur für **Prüfen** mit KickAss nötig, Übersetzen geht ohne. Die App zeigt diese Anleitung beim ersten Start.
@@ -90,6 +107,23 @@ Original and translation were built with the real assemblers (ACME 0.97, 64tass 
 
 ### Download
 Ready-made versions are under **Releases**. The macOS app is not signed, so run `xattr -cr /Applications/C64-ASM-CONV.app` once in the terminal.
+
+### Install ACME and 64tass
+Only needed for **Check**. Homebrew is at https://brew.sh/ and calls 64tass `tass64`. The app finds the assemblers in these places by itself:
+
+| System | Install | Paths |
+|---|---|---|
+| macOS Silicon | `brew install acme tass64` | `/opt/homebrew/bin/acme`, `/opt/homebrew/bin/64tass` |
+| macOS Intel | `brew install acme tass64` | `/usr/local/bin/acme`, `/usr/local/bin/64tass` |
+| Mint, Ubuntu, Debian | `sudo apt install acme 64tass` | `/usr/bin/acme`, `/usr/bin/64tass` |
+| Linux with Homebrew | `brew install acme tass64` | `/home/linuxbrew/.linuxbrew/bin/acme`, `/home/linuxbrew/.linuxbrew/bin/64tass` |
+| Windows 11 | unpack the ZIP of [ACME](https://sourceforge.net/projects/acme-crossass/files/win32/) and [64tass](https://sourceforge.net/projects/tass64/files/binaries/) | into `C:\acme` and `C:\64tass` |
+
+Other ways:
+- **macOS:** unpack ACME as a [ZIP](https://sourceforge.net/projects/acme-crossass/files/macOS/) to `~/acme` and run `xattr -cr ~/acme`. Homebrew plans to stop offering ACME from April 2027. MacPorts has 64tass too: `sudo port install 64tass`.
+- **Windows:** 64tass with MSYS2: `pacman -S mingw-w64-ucrt-x86_64-64tass`.
+- **Arch, Fedora:** `sudo pacman -S acme` (64tass in the AUR), `sudo dnf install 64tass`.
+- **Source:** build both with `make` and put them into `~/acme` and `~/64tass`.
 
 ### Set up KickAss.jar
 Only needed for **Check** with KickAss, translating works without it. The app shows this guide at the first start.

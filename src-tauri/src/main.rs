@@ -365,6 +365,14 @@ async fn open_page(app: tauri::AppHandle, page: String) -> Result<(), String> {
     let url = match page.as_str() {
         "kickass" => "http://theweb.dk/KickAssembler/Main.html",
         "java" => "https://adoptium.net/",
+        "brew" => "https://brew.sh/",
+        "ports" => "https://www.macports.org/install.php",
+        "msys" => "https://www.msys2.org/",
+        "acme-src" => "https://sourceforge.net/projects/acme-crossass/",
+        "tass-src" => "https://sourceforge.net/projects/tass64/",
+        "acme-win" => "https://sourceforge.net/projects/acme-crossass/files/win32/",
+        "acme-mac" => "https://sourceforge.net/projects/acme-crossass/files/macOS/",
+        "tass-win" => "https://sourceforge.net/projects/tass64/files/binaries/",
         _ => return Err("?".into()),
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())

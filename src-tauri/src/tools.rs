@@ -51,13 +51,17 @@ fn search_dirs() -> Vec<PathBuf> {
         [
             "/usr/local/bin",
             "/opt/homebrew/bin",
+            "/home/linuxbrew/.linuxbrew/bin",
             "/opt/local/bin",
             "/usr/bin",
         ]
         .map(PathBuf::from),
     );
     if let Some(h) = home() {
-        v.extend([h.join("bin"), h.join(".local/bin")]);
+        v.extend([h.join("bin"), h.join(".local/bin"), h.join(".linuxbrew/bin")]);
+    }
+    if cfg!(windows) {
+        v.extend(["ucrt64", "clang64", "clangarm64", "mingw64"].map(|e| Path::new("C:\\msys64").join(e).join("bin")));
     }
     for k in ["ProgramFiles", "ProgramFiles(x86)"] {
         if let Some(p) = std::env::var_os(k).map(PathBuf::from) {
@@ -77,7 +81,53 @@ fn find(name: &str) -> Option<String> {
         .into_iter()
         .map(|d| d.join(&file))
         .find(|p| p.is_file())
+        .or_else(|| tool_dirs().iter().find_map(|d| find_below(d, &file, 3)))
         .map(|p| p.to_string_lossy().to_string())
+}
+
+/// Folders where someone unpacks a downloaded ACME or 64tass.
+fn tool_dirs() -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = home().into_iter().collect();
+    if cfg!(windows) {
+        roots.push(PathBuf::from("C:\\"));
+        for k in ["ProgramFiles", "ProgramFiles(x86)"] {
+            roots.extend(std::env::var_os(k).map(PathBuf::from));
+        }
+    }
+    roots
+        .iter()
+        .flat_map(|r| ["acme", "64tass"].map(|n| r.join(n)))
+        .filter(|d| d.is_dir())
+        .collect()
+}
+
+/// The ZIP files bring folders of their own, so look a few levels down.
+fn find_below(dir: &Path, file: &str, depth: usize) -> Option<PathBuf> {
+    let p = dir.join(file);
+    if p.is_file() && runs(&p) {
+        return Some(p);
+    }
+    if depth == 0 {
+        return None;
+    }
+    let mut sub: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.path())
+        .collect();
+    sub.sort();
+    sub.iter().find_map(|d| find_below(d, file, depth - 1))
+}
+
+#[cfg(unix)]
+fn runs(p: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    p.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+}
+#[cfg(not(unix))]
+fn runs(_: &Path) -> bool {
+    true
 }
 
 fn find_jar() -> Option<String> {
@@ -301,4 +351,26 @@ pub fn compare(source: Run, a: &[u8], result: Run, b: &[u8]) -> Verdict {
     v.equal = v.first_diff.is_none();
     v.padding = v.equal && a != b;
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_an_unpacked_zip() {
+        let d = std::env::temp_dir().join(format!("asmconv-{}", std::process::id()));
+        let sub = d.join("acme0.97win/acme");
+        std::fs::create_dir_all(&sub).unwrap();
+        let f = sub.join("acme.exe");
+        std::fs::write(&f, "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(find_below(&d, "acme.exe", 3), None); // not a program
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(find_below(&d, "acme.exe", 3), Some(f));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

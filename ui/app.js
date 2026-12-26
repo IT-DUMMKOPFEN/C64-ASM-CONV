@@ -427,9 +427,11 @@ async function kickState(tools) {
   if (!document.querySelector("#modal-body .kick-state")) return;
   try {
     const v = tools || await invoke("get_tools");
-    const row = (ok, a, b) => `<div class="${ok ? "yes" : "no"}">${ok ? "✓" : "○"} ${t(ok ? a : b)}</div>`;
+    const row = (ok, a, b) => `<div class="${ok ? "yes" : "no"}">${ok ? "✓" : "○"} ${t(ok ? a : b)}${ok ? ` <code>${esc(ok)}</code>` : ""}</div>`;
     document.querySelectorAll("#modal-body .kick-state").forEach((e) => {
-      e.innerHTML = row(v.kickass, "k_ok", "k_no") + row(v.java, "j_ok", "j_no");
+      e.innerHTML = e.dataset.kind === "asm"
+        ? row(v.acme, "a_ok", "a_no") + row(v.tass, "s_ok", "s_no") + `<button class="small" data-rescan="1">${t("rescan")}</button>`
+        : row(v.kickass, "k_ok", "k_no") + row(v.java, "j_ok", "j_no");
     });
   } catch (e) { fail(e); }
 }
@@ -443,7 +445,8 @@ async function setKick(path) {
     kickState(r);
   } catch (e) { fail(e); }
 }
-/** Dialog with the KickAss guide and its buttons. */
+const OS = /Windows/.test(navigator.userAgent) ? "win" : /Mac/.test(navigator.userAgent) ? "mac" : "linux";
+/** Dialog with the setup guides and their buttons. */
 function guide(html) {
   modal(html);
   $("modal-body").onclick = async (e) => {
@@ -451,6 +454,13 @@ function guide(html) {
     if (e.target.id === "m-ok") return closeModal();
     if (d.lang) { $("btn-lang").click(); return showWelcome(); }
     try {
+      if (d.rescan) await kickState();
+      if (d.copy) {
+        await navigator.clipboard.writeText(e.target.previousElementSibling.textContent);
+        status(t("copied_cmd"), "ok");
+        e.target.textContent = "✓";
+        setTimeout(() => { e.target.textContent = "⧉"; }, 1200);
+      }
       if (d.page) await invoke("open_page", { page: d.page });
       if (d.kick) {
         const p = await invoke("pick_tool", { jar: true });
@@ -458,8 +468,14 @@ function guide(html) {
       }
     } catch (err) { fail(err); }
   };
+  document.querySelectorAll(`#modal-body details[data-os="${OS}"]`).forEach((x) => { x.open = true; });
   kickState();
 }
+const showInstall = () => {
+  showHelp();
+  const x = document.querySelector("#modal-body details[data-os]");
+  if (x) x.previousElementSibling.previousElementSibling.scrollIntoView();
+};
 const showHelp = () => guide(t("help_html"));
 const showWelcome = () => guide(t("welcome_html") + `<div class="right-align"><button data-lang="1">${state.lang === "de" ? "English" : "Deutsch"}</button><button id="m-ok" class="primary">${t("start")}</button></div>`);
 
@@ -474,7 +490,8 @@ async function showSettings() {
     <label class="check"><input type="checkbox" id="o-plain" ${o.plain ? "checked" : ""}> <span>${t("opt_plain")}</span></label>
     <h3>${t("set_tools")}</h3><p class="hint">${t("set_hint")}</p>
     ${rows.map(([k, n]) => `<div class="row"><label for="p-${k}">${n}</label><input type="text" id="p-${k}" spellcheck="false" value="${esc(tools[k])}"><button data-pick="${k}">${t("pick")}</button></div>`).join("")}
-    <div class="right-align"><button id="m-ok" class="primary">${t("close")}</button></div>`);
+    <div class="right-align"><button id="m-inst">${t("inst")}</button><button id="m-ok" class="primary">${t("close")}</button></div>`);
+  $("m-inst").onclick = async () => { await put(); showInstall(); };
   const put = async () => {
     try {
       const v = {};
