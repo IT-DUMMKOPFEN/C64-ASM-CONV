@@ -23,6 +23,8 @@ pub struct Project<'a> {
     pub tass_enc: String,
     pub depth: usize,
     pub outname: Option<String>,
+    /// text of the file being parsed
+    pub text: String,
 }
 
 impl<'a> Project<'a> {
@@ -41,6 +43,7 @@ impl<'a> Project<'a> {
             tass_enc: String::new(),
             depth: 0,
             outname: None,
+            text: String::new(),
         };
         p.enc = p.default_enc();
         p
@@ -71,10 +74,15 @@ impl<'a> Project<'a> {
             once: false,
             lines: text.lines().count(),
         });
-        let stmts = match self.d {
+        let outer = std::mem::replace(&mut self.text, text.into());
+        let mut stmts = match self.d {
             Dialect::Tass => crate::tass::parse(self, idx, text),
             _ => Braces::new(self, idx, text).parse_file(),
         };
+        self.text = outer;
+        if self.d == Dialect::Acme {
+            crate::acme::drop_repeated(&mut stmts, text);
+        }
         self.files[idx].stmts = stmts;
         idx
     }

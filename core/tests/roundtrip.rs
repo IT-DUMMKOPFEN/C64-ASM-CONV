@@ -128,6 +128,7 @@ fn real_kick_assembler() {
     for (d, f) in [
         (Dialect::Acme, "acme.asm"),
         (Dialect::Acme, "acme2.asm"),
+        (Dialect::Acme, "acme3.asm"),
         (Dialect::Tass, "tass.asm"),
         (Dialect::Kick, "kick.asm"),
         (Dialect::Kick, "kick2.asm"),
@@ -149,14 +150,16 @@ fn real_kick_assembler() {
 
 #[test]
 fn acme_everywhere() {
-    let s = load(Dialect::Acme, "acme.asm");
-    let want = assemble(&s, "a");
-    let t = to(&s, Dialect::Tass);
-    let k = to(&s, Dialect::Kick);
-    assert_eq!(assemble(&t, "a-t"), want);
-    assert_eq!(assemble(&to(&t, Dialect::Acme), "a-t-a"), want);
-    assert_eq!(assemble(&to(&k, Dialect::Acme), "a-k-a"), want);
-    assert_eq!(assemble(&to(&k, Dialect::Tass), "a-k-t"), want);
+    for (n, f) in ["acme.asm", "acme3.asm"].into_iter().enumerate() {
+        let s = load(Dialect::Acme, f);
+        let want = assemble(&s, &format!("a{n}"));
+        let t = to(&s, Dialect::Tass);
+        let k = to(&s, Dialect::Kick);
+        assert_eq!(assemble(&t, &format!("a{n}-a-t")), want);
+        assert_eq!(assemble(&to(&t, Dialect::Acme), &format!("a{n}-a-t-a")), want);
+        assert_eq!(assemble(&to(&k, Dialect::Acme), &format!("a{n}-a-k-a")), want);
+        assert_eq!(assemble(&to(&k, Dialect::Tass), &format!("a{n}-a-k-t")), want);
+    }
 }
 
 #[test]

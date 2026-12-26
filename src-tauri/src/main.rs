@@ -82,7 +82,7 @@ fn folder(j: &Job) -> Option<PathBuf> {
         .map(|p| p.to_path_buf())
 }
 
-fn translate(j: &Job) -> Result<core::Converted, String> {
+fn translate(j: &Job, lib: Option<PathBuf>) -> Result<core::Converted, String> {
     let (src, dst) = dialects(j)?;
     let dir = folder(j);
     let opt = Options {
@@ -96,7 +96,14 @@ fn translate(j: &Job) -> Result<core::Converted, String> {
     std::thread::Builder::new()
         .stack_size(256 << 20)
         .spawn(move || {
-            let load = |f: &str| dir.as_ref().and_then(|d| std::fs::read(d.join(f)).ok());
+            // !source <cbm/...>: files of the ACME library
+            let lib = lib.filter(|_| src == Dialect::Acme);
+            let load = |f: &str| {
+                [&dir, &lib]
+                    .into_iter()
+                    .flatten()
+                    .find_map(|d| std::fs::read(d.join(f)).ok())
+            };
             core::convert(&name, &text, src, dst, &opt, &load)
         })
         .map_err(|e| e.to_string())?
@@ -105,9 +112,9 @@ fn translate(j: &Job) -> Result<core::Converted, String> {
 }
 
 #[tauri::command]
-async fn convert(job: Job) -> Result<ResultOut, String> {
+async fn convert(app: tauri::AppHandle, job: Job) -> Result<ResultOut, String> {
     let t = std::time::Instant::now();
-    let r = translate(&job)?;
+    let r = translate(&job, acme_lib(&app))?;
     let (_, dst) = dialects(&job)?;
     let names: Vec<String> = r.files.iter().map(|f| f.source.clone()).collect();
     let main = r.files.first().map(|f| f.name.clone()).unwrap_or_default();
@@ -216,7 +223,7 @@ async fn save_result(
     target: Option<String>,
     overwrite: bool,
 ) -> Result<Option<Saved>, String> {
-    let r = translate(&job)?;
+    let r = translate(&job, acme_lib(&app))?;
     let Some(main) = r.files.first() else {
         return Ok(None);
     };
@@ -280,7 +287,7 @@ async fn save_result(
 #[tauri::command]
 async fn verify(app: tauri::AppHandle, job: Job) -> Result<Verdict, String> {
     let (src, dst) = dialects(&job)?;
-    let r = translate(&job)?;
+    let r = translate(&job, acme_lib(&app))?;
     let t = load_settings(&app).tools;
     let inc = folder(&job);
     let lib = acme_lib(&app);
@@ -320,11 +327,12 @@ fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(d)
 }
 
-/// The library of the included ACME: beside the program or in the resources.
-fn acme_lib(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+/// The ACME library: the one of the user, beside the program or in the resources.
+fn acme_lib(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let own = std::env::var_os("ACME").map(PathBuf::from);
     let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("ACME_Lib")));
     let res = app.path().resource_dir().ok().map(|d| d.join("ACME_Lib"));
-    [beside, res].into_iter().flatten().find(|d| d.is_dir())
+    [own, beside, res].into_iter().flatten().find(|d| d.is_dir())
 }
 
 #[tauri::command]

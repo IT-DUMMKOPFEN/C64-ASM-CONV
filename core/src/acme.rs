@@ -141,6 +141,47 @@ fn finish(
 
 type K = Result<(Kind, Option<Comment>), String>;
 
+/// `!ifdef name !eof` where the file defines `name` itself: include it once.
+fn guard(arg: &str, text: &str) -> bool {
+    let Some((n, r)) = arg.split_once(char::is_whitespace) else {
+        return false;
+    };
+    matches!(r.trim(), "!eof" | "!endoffile")
+        && text.lines().any(|l| {
+            l.trim_start()
+                .strip_prefix(n)
+                .is_some_and(|r| r.trim_start().starts_with('='))
+        })
+}
+
+/// ACME allows the same constant twice if the value is the same. The others
+/// do not, so only the first one stays.
+pub fn drop_repeated(stmts: &mut [Stmt], text: &str) {
+    let mut seen: std::collections::HashMap<String, Expr> = Default::default();
+    let lines: Vec<&str> = text.lines().collect();
+    for s in stmts {
+        let Kind::Assign {
+            name,
+            expr,
+            kind: AssignKind::Const,
+            ..
+        } = &s.kind
+        else {
+            continue;
+        };
+        if name.starts_with(['.', '@']) || !s.labels.is_empty() {
+            continue;
+        }
+        if seen.get(name) != Some(expr) {
+            seen.entry(name.clone()).or_insert_with(|| expr.clone());
+            continue;
+        }
+        let l = lines.get(s.line.wrapping_sub(1)).unwrap_or(&"");
+        let l = l.split(';').next().unwrap_or("").trim();
+        s.kind = Kind::Drop(l.to_string());
+    }
+}
+
 fn need(b: &mut Braces) -> Result<(Body, Option<Comment>), String> {
     if b.open() {
         Ok(b.body())
@@ -440,6 +481,7 @@ fn pseudo(b: &mut Braces, s: &str, line: usize, extra: &mut Vec<Stmt>) -> K {
             }
             Ok((Kind::ZoneSwitch(n), None))
         }
+        "ifdef" if guard(&arg, &b.pr.text) => Ok((Kind::ImportOnce, None)),
         "if" | "ifdef" | "ifndef" => {
             let cond = |b: &mut Braces, w: &str, a: &str| -> Result<Cond, String> {
                 Ok(match w {

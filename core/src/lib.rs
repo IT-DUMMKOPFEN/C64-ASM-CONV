@@ -106,6 +106,24 @@ pub fn convert(
             .iter()
             .any(|s| matches!(s.kind, ast::Kind::ImportOnce));
     }
+    // a file that only includes such files is one too
+    for _ in 0..4 {
+        let once: Vec<bool> = p.files.iter().map(|f| f.once).collect();
+        for f in p.files.iter_mut().skip(1) {
+            let mut inc = false;
+            f.once |= f.stmts.iter().all(|s| {
+                s.labels.is_empty()
+                    && match &s.kind {
+                        ast::Kind::Empty | ast::Kind::Msg { .. } => true,
+                        ast::Kind::Include { idx: Some(i), .. } => {
+                            inc = true;
+                            once[*i]
+                        }
+                        _ => false,
+                    }
+            }) && inc;
+        }
+    }
     let outname = p.outname.clone();
     let lines = p.files.iter().map(|f| f.lines).sum();
     let mut s = sem::Sem::new(p, dst);
