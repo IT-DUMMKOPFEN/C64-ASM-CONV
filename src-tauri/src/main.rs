@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 use tools::{Tools, Verdict};
 
 /// Serialises access to the history files.
@@ -358,6 +359,17 @@ async fn pick_tool(app: tauri::AppHandle, jar: bool) -> Result<Option<String>, S
     }
 }
 
+/// Open one of the known web pages in the browser.
+#[tauri::command]
+async fn open_page(app: tauri::AppHandle, page: String) -> Result<(), String> {
+    let url = match page.as_str() {
+        "kickass" => "http://theweb.dk/KickAssembler/Main.html",
+        "java" => "https://adoptium.net/",
+        _ => return Err("?".into()),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 // ---- history -------------------------------------------------------------
 
 const MAX_HISTORY: usize = 100;
@@ -469,6 +481,7 @@ async fn history_remove(
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             convert,
@@ -480,6 +493,7 @@ fn main() {
             get_tools,
             set_tools,
             pick_tool,
+            open_page,
             history_list,
             history_put,
             history_text,

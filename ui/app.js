@@ -421,6 +421,48 @@ function ask(html, yes) {
   return new Promise((r) => { modalDone = r; });
 }
 
+// ------------------------------------------------------------------ KickAss
+/** Show in the open guide what is found already. */
+async function kickState(tools) {
+  if (!document.querySelector("#modal-body .kick-state")) return;
+  try {
+    const v = tools || await invoke("get_tools");
+    const row = (ok, a, b) => `<div class="${ok ? "yes" : "no"}">${ok ? "✓" : "○"} ${t(ok ? a : b)}</div>`;
+    document.querySelectorAll("#modal-body .kick-state").forEach((e) => {
+      e.innerHTML = row(v.kickass, "k_ok", "k_no") + row(v.java, "j_ok", "j_no");
+    });
+  } catch (e) { fail(e); }
+}
+async function setKick(path) {
+  try {
+    const v = await invoke("get_tools");
+    v.kickass = path;
+    const r = await invoke("set_tools", { tools: v });
+    status(t("k_saved", { p: r.kickass }), "ok");
+    if ($("p-kickass")) $("p-kickass").value = r.kickass;
+    kickState(r);
+  } catch (e) { fail(e); }
+}
+/** Dialog with the KickAss guide and its buttons. */
+function guide(html) {
+  modal(html);
+  $("modal-body").onclick = async (e) => {
+    const d = e.target.dataset || {};
+    if (e.target.id === "m-ok") return closeModal();
+    if (d.lang) { $("btn-lang").click(); return showWelcome(); }
+    try {
+      if (d.page) await invoke("open_page", { page: d.page });
+      if (d.kick) {
+        const p = await invoke("pick_tool", { jar: true });
+        if (p) setKick(p);
+      }
+    } catch (err) { fail(err); }
+  };
+  kickState();
+}
+const showHelp = () => guide(t("help_html"));
+const showWelcome = () => guide(t("welcome_html") + `<div class="right-align"><button data-lang="1">${state.lang === "de" ? "English" : "Deutsch"}</button><button id="m-ok" class="primary">${t("start")}</button></div>`);
+
 async function showSettings() {
   let tools;
   try { tools = await invoke("get_tools"); } catch (e) { return fail(e); }
@@ -488,7 +530,7 @@ $("btn-swap").onclick = swap;
 $("btn-verify").onclick = verify;
 $("btn-history").onclick = () => showHistory();
 $("btn-settings").onclick = showSettings;
-$("btn-help").onclick = () => modal(t("help_html"));
+$("btn-help").onclick = showHelp;
 $("btn-info").onclick = () => modal(t("info_html"));
 $("btn-theme").onclick = () => { state.theme = state.theme === "day" ? "night" : "day"; store("theme", state.theme); applyTheme(); };
 $("btn-lang").onclick = () => {
@@ -517,7 +559,7 @@ $("modal-close").onclick = () => closeModal();
 $("modal").onmousedown = (e) => { if (e.target === $("modal")) closeModal(); };
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("modal").classList.contains("hidden")) return closeModal();
-  if (e.key === "F1") { e.preventDefault(); return modal(t("help_html")); }
+  if (e.key === "F1") { e.preventDefault(); return showHelp(); }
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "o") { e.preventDefault(); openFile(); }
@@ -530,7 +572,8 @@ if (TAURI.event) {
   on("tauri://drag-drop", (e) => {
     $("drop").classList.add("hidden");
     const p = e.payload && e.payload.paths && e.payload.paths[0];
-    if (p) openFile(p);
+    if (p && /\.jar$/i.test(p)) setKick(p);
+    else if (p) openFile(p);
   });
 }
 
@@ -542,3 +585,7 @@ applyLang();
 paint(src, "", "acme");
 showResult();
 status(t("ready"));
+if (!store("welcome")) {
+  store("welcome", "1");
+  showWelcome();
+}

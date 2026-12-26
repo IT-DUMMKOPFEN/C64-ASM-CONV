@@ -1,6 +1,6 @@
 [package]
 name = "asmconv-core"
-version = "0.2.0"
+version = "0.3.0"
 description = "Translates C64 assembler sources between ACME, 64tass and Kick Assembler"
 authors = ["IT-Dummkopfen"]
 license = "MIT"

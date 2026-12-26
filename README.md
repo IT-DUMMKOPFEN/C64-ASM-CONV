@@ -6,7 +6,7 @@
 
 C64-ASM-CONV übersetzt C64-Quelltexte zwischen **ACME**, **64tass** und **Kick Assembler**, in alle sechs Richtungen. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 0.2 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 0.3 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app.png)
 
@@ -36,6 +36,14 @@ Original und Übersetzung mit den echten Assemblern gebaut (ACME 0.97, 64tass 1.
 
 ## Download
 Fertige Versionen gibt es unter **Releases**. Die macOS-App ist nicht signiert, deshalb einmal `xattr -cr /Applications/C64-ASM-CONV.app` im Terminal ausführen.
+
+## KickAss.jar einrichten
+Nur für **Prüfen** mit KickAss nötig, Übersetzen geht ohne. Die App zeigt diese Anleitung beim ersten Start.
+1. `KickAssembler.zip` von der offiziellen Seite laden: http://theweb.dk/KickAssembler/Main.html
+2. Entpacken und in der App unter **Einstellungen** die `KickAss.jar` wählen oder sie ins Fenster ziehen.
+3. Java 8 oder neuer installieren.
+
+Kick Assembler ist kostenlos, aber nicht Open Source. Eine Erlaubnis zur Weitergabe ist uns nicht bekannt, deshalb ist die Datei nicht enthalten.
 
 ## Selbst bauen
 Voraussetzungen: Rust (stable), Node.js 20, unter Linux die Tauri-Abhängigkeiten (`libwebkit2gtk-4.1-dev` usw.).
@@ -82,6 +90,14 @@ Original and translation were built with the real assemblers (ACME 0.97, 64tass 
 
 ### Download
 Ready-made versions are under **Releases**. The macOS app is not signed, so run `xattr -cr /Applications/C64-ASM-CONV.app` once in the terminal.
+
+### Set up KickAss.jar
+Only needed for **Check** with KickAss, translating works without it. The app shows this guide at the first start.
+1. Get `KickAssembler.zip` from the official page: http://theweb.dk/KickAssembler/Main.html
+2. Unpack it and choose `KickAss.jar` under **Settings** in the app, or drop it on the window.
+3. Install Java 8 or newer.
+
+Kick Assembler is free of charge but not open source. We know of no permission to pass it on, so the file is not included.
 
 ### Build it yourself
 You need Rust (stable), Node.js 20 and, on Linux, the Tauri dependencies (`libwebkit2gtk-4.1-dev` etc.).

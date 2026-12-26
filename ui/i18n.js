@@ -15,6 +15,26 @@ const TABLE = `
 <tr><td><code>-</code> / <code>bne -</code></td><td><code>-</code> / <code>bne -</code></td><td><code>!:</code> / <code>bne !-</code></td></tr>
 <tr><td><code>.loop</code>, <code>@loop</code></td><td><code>_loop</code></td><td><code>loop:</code></td></tr>`;
 
+// Where to get KickAss.jar: shown at the first start and in the manual
+const KICK_DE = `
+<ol>
+<li><b>Herunterladen:</b> Öffne die offizielle Seite <code>theweb.dk/KickAssembler</code> und lade dort <code>KickAssembler.zip</code>. <button class="small" data-page="kickass">Seite öffnen</button></li>
+<li><b>Entpacken:</b> Entpacke die ZIP. Die Datei <code>KickAss.jar</code> liegt direkt darin.</li>
+<li><b>Eintragen:</b> Klick auf <button class="small" data-kick="pick">KickAss.jar wählen …</button> oder zieh die <code>KickAss.jar</code> ins Fenster. Später geht das auch unter <b>Einstellungen</b>.</li>
+<li><b>Java:</b> KickAss ist ein Java-Programm und braucht Java 8 oder neuer. <button class="small" data-page="java">Java holen</button></li>
+</ol>
+<p class="hint">Tipp: Liegt die Datei im Ordner <code>KickAssembler</code> in deinem Benutzerordner, findet die App sie von selbst.</p>
+<div class="kick-state"></div>`;
+const KICK_EN = `
+<ol>
+<li><b>Download:</b> open the official page <code>theweb.dk/KickAssembler</code> and get <code>KickAssembler.zip</code> there. <button class="small" data-page="kickass">Open page</button></li>
+<li><b>Unpack:</b> unpack the ZIP. The file <code>KickAss.jar</code> is directly inside.</li>
+<li><b>Set up:</b> click <button class="small" data-kick="pick">Choose KickAss.jar …</button> or drop <code>KickAss.jar</code> on the window. You can also do this later under <b>Settings</b>.</li>
+<li><b>Java:</b> KickAss is a Java program and needs Java 8 or newer. <button class="small" data-page="java">Get Java</button></li>
+</ol>
+<p class="hint">Tip: if the file is in a folder called <code>KickAssembler</code> in your home folder, the app finds it by itself.</p>
+<div class="kick-state"></div>`;
+
 const I18N = {
   de: {
     history: "Verlauf", settings: "Einstellungen", help: "Anleitung", info: "Info",
@@ -43,6 +63,14 @@ const I18N = {
     hist_head: "Verlauf", hist_empty: "Noch keine Übersetzungen.", hist_hint: "Die letzten 100 Übersetzungen, nur auf diesem Computer gespeichert.",
     hist_open: "Öffnen", hist_del: "Löschen", hist_clear: "Verlauf leeren", hist_sure: "Wirklich alles löschen?", ok_checked: "byte-identisch", bad_checked: "Abweichung",
     n_todo: "{n} zu tun", n_warn: "{n} prüfen",
+    k_ok: "KickAss.jar gefunden", k_no: "KickAss.jar noch nicht eingerichtet", j_ok: "Java gefunden", j_no: "Java nicht gefunden",
+    k_saved: "KickAss.jar eingetragen: {p}", start: "Los geht’s",
+    welcome_html: `
+<h2>Willkommen bei C64-ASM-CONV</h2>
+<p>Zum <b>Übersetzen</b> brauchst du nichts weiter: Quelltext links einfügen, Ziel wählen, fertig.</p>
+<p>Nur der Knopf <b>Prüfen</b> nutzt die Assembler auf deinem Computer. ACME und 64tass sucht die App selbst. <b>Kick Assembler</b> ist aus Lizenzgründen nicht enthalten und wird einmal eingerichtet:</p>
+<h3>KickAss.jar einrichten</h3>${KICK_DE}
+<p class="hint">Diese Anleitung findest du jederzeit unter <b>Anleitung</b>.</p>`,
     help_html: `
 <h2>Anleitung</h2>
 <h3>So geht es</h3>
@@ -55,6 +83,8 @@ const I18N = {
 <p>Mit <b>⇄</b> wird das Ergebnis zur neuen Quelle und zurück übersetzt.</p>
 <h3>Prüfen</h3>
 <p><b>Prüfen</b> assembliert Original und Übersetzung mit den Assemblern auf deinem Computer und vergleicht jedes Byte. Unter <b>Einstellungen</b> trägst du ein, wo <code>acme</code>, <code>64tass</code> und <code>KickAss.jar</code> liegen.</p>
+<h3>KickAss.jar einrichten</h3>
+<p>Nur nötig, wenn du KickAss-Quelltexte <b>prüfen</b> willst. Übersetzen geht ohne.</p>${KICK_DE}
 <h3>Hinweise</h3>
 <ul>
 <li><b class="error">Zu tun</b>: Die Zeile konnte nicht übersetzt werden. Die Stelle ist im Ergebnis mit <code>TODO</code> markiert.</li>
@@ -75,11 +105,12 @@ const I18N = {
 </ul>
 <h3>Grenzen</h3>
 <p>Nicht übersetzt werden: KickAss-Segmente, <code>.struct</code>, <code>.define</code>, <code>.disk</code>, <code>.file</code>, <code>LoadPicture</code>, <code>Hashtable</code> und Plugins, 64tass-Strukturen und längere Funktionen, eigene Zeichentabellen und der 65816. Solche Stellen erscheinen immer unter „Zu tun“.</p>`,
-    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.2</p>
+    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.3</p>
 <p>Übersetzt C64-Quelltexte zwischen ACME, 64tass und Kick Assembler, in alle Richtungen.</p><p>Done by IT-DUMMKOPFEN<br>MIT-Lizenz</p>
 <p><code>github.com/IT-DUMMKOPFEN/C64-ASM-CONV</code></p>
-<h3>Versionen</h3><ul><li><b>0.2</b> (Dezember 2026): mit dem echten Kick Assembler 5.25 geprüft und verbessert. KickAss-Pseudokommandos mit <code>getType()</code>, Namensräume, Koala-Bilder, Dateien in Unterordnern, 64tass-Blöcke nach KickAss.</li><li><b>0.1</b> (Dezember 2026): erste Version. Alle sechs Richtungen, eingebundene Dateien, Byte-Vergleich, Verlauf, Deutsch und Englisch, Tag und Nacht.</li></ul>
-<h3>Die Assembler</h3><p>ACME von Marco Baye · 64tass von Zsolt Kajtár (soci) · Kick Assembler von Mads Nielsen<br>Sie sind nicht enthalten und gehören ihren Autoren.</p></div>`,
+<h3>Versionen</h3><ul><li><b>0.3</b> (Dezember 2026): Anleitung für KickAss.jar beim ersten Start, in der Hilfe und mit Erklärung in der Info. KickAss.jar lässt sich ins Fenster ziehen.</li><li><b>0.2</b> (Dezember 2026): mit dem echten Kick Assembler 5.25 geprüft und verbessert. KickAss-Pseudokommandos mit <code>getType()</code>, Namensräume, Koala-Bilder, Dateien in Unterordnern, 64tass-Blöcke nach KickAss.</li><li><b>0.1</b> (Dezember 2026): erste Version. Alle sechs Richtungen, eingebundene Dateien, Byte-Vergleich, Verlauf, Deutsch und Englisch, Tag und Nacht.</li></ul>
+<h3>Die Assembler</h3><p>ACME von Marco Baye · 64tass von Zsolt Kajtár (soci) · Kick Assembler von Mads Nielsen<br>Sie sind nicht enthalten und gehören ihren Autoren.</p>
+<h3>Warum ist KickAss.jar nicht dabei?</h3><p>Kick Assembler ist kostenlos, aber nicht Open Source. Die Rechte liegen bei Mads Nielsen, und eine Erlaubnis zur Weitergabe ist uns nicht bekannt. Deshalb lädt jeder die Datei selbst von der offiziellen Seite. Wie das geht, steht in der <b>Anleitung</b>. Deine mit KickAss erstellten Programme betrifft das nicht.</p></div>`,
   },
   en: {
     history: "History", settings: "Settings", help: "Manual", info: "Info",
@@ -108,6 +139,14 @@ const I18N = {
     hist_head: "History", hist_empty: "No translations yet.", hist_hint: "The last 100 translations, stored on this computer only.",
     hist_open: "Open", hist_del: "Delete", hist_clear: "Clear history", hist_sure: "Really delete everything?", ok_checked: "identical bytes", bad_checked: "difference",
     n_todo: "{n} to do", n_warn: "{n} to check",
+    k_ok: "KickAss.jar found", k_no: "KickAss.jar not set up yet", j_ok: "Java found", j_no: "Java not found",
+    k_saved: "KickAss.jar set up: {p}", start: "Let's go",
+    welcome_html: `
+<h2>Welcome to C64-ASM-CONV</h2>
+<p>You need nothing else to <b>translate</b>: paste a source on the left, choose the target, done.</p>
+<p>Only the <b>Check</b> button uses the assemblers on your computer. The app looks for ACME and 64tass by itself. <b>Kick Assembler</b> is not included for licence reasons and is set up once:</p>
+<h3>Set up KickAss.jar</h3>${KICK_EN}
+<p class="hint">You can find this guide at any time under <b>Manual</b>.</p>`,
     help_html: `
 <h2>Manual</h2>
 <h3>How it works</h3>
@@ -120,6 +159,8 @@ const I18N = {
 <p><b>⇄</b> makes the result the new source and translates it back.</p>
 <h3>Check</h3>
 <p><b>Check</b> assembles the original and the translation with the assemblers on your computer and compares every byte. Under <b>Settings</b> you enter where <code>acme</code>, <code>64tass</code> and <code>KickAss.jar</code> are.</p>
+<h3>Set up KickAss.jar</h3>
+<p>Only needed if you want to <b>check</b> KickAss sources. Translating works without it.</p>${KICK_EN}
 <h3>Notes</h3>
 <ul>
 <li><b class="error">To do</b>: the line could not be translated. The place is marked <code>TODO</code> in the result.</li>
@@ -140,10 +181,11 @@ const I18N = {
 </ul>
 <h3>Limits</h3>
 <p>Not translated: KickAss segments, <code>.struct</code>, <code>.define</code>, <code>.disk</code>, <code>.file</code>, <code>LoadPicture</code>, <code>Hashtable</code> and plugins, 64tass structures and longer functions, custom character tables and the 65816. Such places always appear under "To do".</p>`,
-    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.2</p>
+    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.3</p>
 <p>Translates C64 sources between ACME, 64tass and Kick Assembler, in every direction.</p><p>Done by IT-DUMMKOPFEN<br>MIT License</p>
 <p><code>github.com/IT-DUMMKOPFEN/C64-ASM-CONV</code></p>
-<h3>Versions</h3><ul><li><b>0.2</b> (December 2026): checked and improved with the real Kick Assembler 5.25. KickAss pseudo commands with <code>getType()</code>, namespaces, Koala pictures, files in subfolders, 64tass blocks to KickAss.</li><li><b>0.1</b> (December 2026): first version. All six directions, included files, byte comparison, history, German and English, day and night.</li></ul>
-<h3>The assemblers</h3><p>ACME by Marco Baye · 64tass by Zsolt Kajtár (soci) · Kick Assembler by Mads Nielsen<br>They are not included and belong to their authors.</p></div>`,
+<h3>Versions</h3><ul><li><b>0.3</b> (December 2026): guide for KickAss.jar at the first start and in the manual, with the reason on the info page. KickAss.jar can be dropped on the window.</li><li><b>0.2</b> (December 2026): checked and improved with the real Kick Assembler 5.25. KickAss pseudo commands with <code>getType()</code>, namespaces, Koala pictures, files in subfolders, 64tass blocks to KickAss.</li><li><b>0.1</b> (December 2026): first version. All six directions, included files, byte comparison, history, German and English, day and night.</li></ul>
+<h3>The assemblers</h3><p>ACME by Marco Baye · 64tass by Zsolt Kajtár (soci) · Kick Assembler by Mads Nielsen<br>They are not included and belong to their authors.</p>
+<h3>Why is KickAss.jar not included?</h3><p>Kick Assembler is free of charge but not open source. The rights belong to Mads Nielsen, and we know of no permission to pass it on. So everyone downloads the file from the official page. The <b>Manual</b> shows how. This does not affect the programs you make with KickAss.</p></div>`,
   },
 };
