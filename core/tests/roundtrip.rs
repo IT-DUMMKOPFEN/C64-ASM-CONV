@@ -1,0 +1,163 @@
+//! Translates the feature files in tests/data in every direction, assembles
+//! original and result with the real assemblers and compares the bytes.
+//! Needs `acme` and `64tass` in the PATH. Kick Assembler is not free to
+//! distribute, so Kick results are checked by translating them back.
+use asmconv_core::*;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn data() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data")
+}
+
+struct Src {
+    d: Dialect,
+    main: String,
+    files: HashMap<String, String>,
+}
+
+fn load(d: Dialect, main: &str) -> Src {
+    let mut files = HashMap::new();
+    for f in std::fs::read_dir(data()).unwrap() {
+        let p = f.unwrap().path();
+        if p.extension().is_some_and(|e| e == "asm") {
+            files.insert(
+                p.file_name().unwrap().to_string_lossy().to_string(),
+                std::fs::read_to_string(&p).unwrap(),
+            );
+        }
+    }
+    Src {
+        d,
+        main: main.into(),
+        files,
+    }
+}
+
+fn to(s: &Src, dst: Dialect) -> Src {
+    let loader = |f: &str| {
+        s.files
+            .get(f)
+            .map(|t| t.as_bytes().to_vec())
+            .or_else(|| std::fs::read(data().join(f)).ok())
+    };
+    let r = convert(
+        &s.main,
+        &s.files[&s.main],
+        s.d,
+        dst,
+        &Options::default(),
+        &loader,
+    );
+    let bad: Vec<_> = r
+        .messages
+        .iter()
+        .filter(|m| m.level == Level::Error)
+        .collect();
+    assert!(bad.is_empty(), "{:?} -> {:?}: {:?}", s.d, dst, bad);
+    Src {
+        d: dst,
+        main: r.files[0].name.clone(),
+        files: r.files.into_iter().map(|f| (f.name, f.text)).collect(),
+    }
+}
+
+fn assemble(s: &Src, tag: &str) -> Vec<u8> {
+    let dir = std::env::temp_dir().join(format!("asmconv-{}-{}", std::process::id(), tag));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (n, t) in &s.files {
+        std::fs::write(dir.join(n), t).unwrap();
+    }
+    for b in ["data.bin", "test.sid"] {
+        std::fs::copy(data().join(b), dir.join(b)).unwrap();
+    }
+    let mut c = match s.d {
+        Dialect::Acme => {
+            let mut c = Command::new("acme");
+            c.args(["-f", "cbm", "-o", "out.prg"]);
+            c
+        }
+        Dialect::Tass => {
+            let mut c = Command::new("64tass");
+            c.args(["-q", "-C", "-a", "-o", "out.prg"]);
+            c
+        }
+        Dialect::Kick => unreachable!(),
+    };
+    let o = c
+        .arg(&s.main)
+        .current_dir(&dir)
+        .output()
+        .expect("acme and 64tass must be installed");
+    assert!(
+        o.status.success(),
+        "{}: {}\n{}",
+        tag,
+        String::from_utf8_lossy(&o.stderr),
+        s.files[&s.main]
+    );
+    let b = std::fs::read(dir.join("out.prg")).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    b
+}
+
+#[test]
+fn acme_everywhere() {
+    let s = load(Dialect::Acme, "acme.asm");
+    let want = assemble(&s, "a");
+    let t = to(&s, Dialect::Tass);
+    let k = to(&s, Dialect::Kick);
+    assert_eq!(assemble(&t, "a-t"), want);
+    assert_eq!(assemble(&to(&t, Dialect::Acme), "a-t-a"), want);
+    assert_eq!(assemble(&to(&k, Dialect::Acme), "a-k-a"), want);
+    assert_eq!(assemble(&to(&k, Dialect::Tass), "a-k-t"), want);
+}
+
+#[test]
+fn tass_everywhere() {
+    let s = load(Dialect::Tass, "tass.asm");
+    let want = assemble(&s, "t");
+    let k = to(&s, Dialect::Kick);
+    assert_eq!(assemble(&to(&s, Dialect::Acme), "t-a"), want);
+    assert_eq!(assemble(&to(&k, Dialect::Acme), "t-k-a"), want);
+    assert_eq!(assemble(&to(&k, Dialect::Tass), "t-k-t"), want);
+}
+
+#[test]
+fn kick_to_both_gives_the_same_program() {
+    let s = load(Dialect::Kick, "kick.asm");
+    let a = assemble(&to(&s, Dialect::Acme), "k-a");
+    let t = assemble(&to(&s, Dialect::Tass), "k-t");
+    assert_eq!(a, t);
+    assert!(a.len() > 2000);
+}
+
+#[test]
+fn detects_the_dialect() {
+    for (d, f) in [
+        (Dialect::Acme, "acme.asm"),
+        (Dialect::Tass, "tass.asm"),
+        (Dialect::Kick, "kick.asm"),
+        (Dialect::Kick, "k1_lib.asm"),
+    ] {
+        assert_eq!(
+            detect(&std::fs::read_to_string(data().join(f)).unwrap()),
+            Some(d),
+            "{}",
+            f
+        );
+    }
+}
+
+#[test]
+fn result_names() {
+    assert_eq!(
+        out_name("src/game.a", Dialect::Acme, Dialect::Kick),
+        "src/game_kick.asm"
+    );
+    assert_eq!(
+        out_name("game_kick.asm", Dialect::Kick, Dialect::Acme),
+        "game_acme.asm"
+    );
+}

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C64-ASM-CONV</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <img src="logo.png" alt="" class="logo">
+    <div class="title">
+      <h1>C64-ASM-CONV</h1>
+      <span class="version">0.1</span>
+    </div>
+    <div class="spacer"></div>
+    <button id="btn-history" class="ghost" data-i18n="history"></button>
+    <button id="btn-settings" class="ghost" data-i18n="settings"></button>
+    <button id="btn-theme" class="ghost"></button>
+    <button id="btn-lang" class="ghost" title="Sprache / Language">EN</button>
+    <button id="btn-help" class="ghost" data-i18n="help"></button>
+    <button id="btn-info" class="ghost" data-i18n="info"></button>
+  </header>
+
+  <main id="main">
+    <section class="panel" id="left">
+      <div class="bar">
+        <label class="lang" for="from" data-i18n="from"></label>
+        <select id="from">
+          <option value="acme">ACME</option>
+          <option value="tass">64tass</option>
+          <option value="kick">Kick Assembler</option>
+        </select>
+        <span class="chip hidden" id="detected"></span>
+        <div class="spacer"></div>
+        <button id="btn-open" data-i18n="open"></button>
+        <button id="btn-new" data-i18n="clear"></button>
+      </div>
+      <div class="ed" id="src">
+        <div class="ed-in">
+          <pre class="gutter" aria-hidden="true"></pre>
+          <div class="code">
+            <pre class="mark" aria-hidden="true"></pre>
+            <pre class="hl" aria-hidden="true"></pre>
+            <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+          </div>
+        </div>
+        <div class="empty" id="empty">
+          <b data-i18n="empty_head"></b>
+          <span data-i18n="empty_text"></span>
+        </div>
+      </div>
+      <div class="foot"><span id="src-name" class="ell"></span><span id="src-lines"></span></div>
+    </section>
+
+    <button id="btn-swap" class="swap">⇄</button>
+
+    <section class="panel" id="right">
+      <div class="bar">
+        <label class="lang" for="to" data-i18n="to"></label>
+        <select id="to">
+          <option value="acme">ACME</option>
+          <option value="tass">64tass</option>
+          <option value="kick">Kick Assembler</option>
+        </select>
+        <div class="spacer"></div>
+        <button id="btn-copy" data-i18n="copy" disabled></button>
+        <button id="btn-save" class="primary" data-i18n="save" disabled></button>
+      </div>
+      <div class="ed out" id="dst">
+        <div class="ed-in">
+          <pre class="gutter" aria-hidden="true"></pre>
+          <div class="code">
+            <pre class="mark" aria-hidden="true"></pre>
+            <pre class="hl" tabindex="0"></pre>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><select id="files" class="hidden"></select><code id="command" class="ell"></code><span id="dst-lines"></span></div>
+    </section>
+
+    <section class="panel notes" id="notes">
+      <div class="bar">
+        <h2 class="sec" data-i18n="notes"></h2>
+        <div class="filters" id="filters"></div>
+        <div class="spacer"></div>
+        <div id="verdict" class="verdict"></div>
+        <button id="btn-verify" data-i18n="verify" disabled></button>
+      </div>
+      <ul id="messages"></ul>
+    </section>
+  </main>
+
+  <footer id="status" role="status"></footer>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <button class="close" id="modal-close" aria-label="×">×</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+  <div id="drop" class="drop hidden"><b data-i18n="drop"></b></div>
+
+  <script src="i18n.js"></script>
+  <script src="highlight.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

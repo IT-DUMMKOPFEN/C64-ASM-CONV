@@ -1,0 +1,3 @@
+*.bin binary
+*.sid binary
+*.asm text eol=lf

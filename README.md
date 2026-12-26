@@ -1,0 +1,91 @@
+<p align="center"><img src="logo.png" width="128" alt="C64-ASM-CONV"></p>
+
+# C64-ASM-CONV
+
+**Deutsch** · [English](#english)
+
+C64-ASM-CONV übersetzt C64-Quelltexte zwischen **ACME**, **64tass** und **Kick Assembler**, in alle sechs Richtungen. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
+
+Version 0.1 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+
+![Die App](docs/app.png)
+
+## Funktionen
+- **Übersetzen beim Tippen:** links die Quelle, rechts das Ergebnis, die passende Zeile ist markiert
+- **Erkennung** des Assemblers beim Öffnen, Einfügen und Hineinziehen
+- **Kommentare und Einrückung** bleiben erhalten
+- **Eingebundene Dateien** (`!source`, `.include`, `#import`) werden mit übersetzt
+- **Hinweise** zu jeder Stelle, die du ansehen solltest, mit Sprung zur Zeile
+- **Prüfen:** Original und Übersetzung mit den installierten Assemblern bauen und Byte für Byte vergleichen
+- **Verlauf** der letzten 100 Übersetzungen
+- **Tag und Nacht**, Anleitung in der App (`F1`)
+
+## Was übersetzt wird
+Befehle und illegale Opcodes, Adressbreiten, globale, lokale und namenlose Marken, Zonen und Blöcke, Konstanten und Variablen, Rechnungen, Bedingungen, Schleifen, Makros, KickAss-Pseudokommandos und Funktionen, Texte mit ihren Zeichensätzen, Daten, Tabellen, Ausrichtung, `pseudopc`/`.logical`, virtuelle Bereiche, 64tass-Sektionen, Binärdateien, `BasicUpstart2` und SID-Dateien aus `LoadSid`.
+
+## Grenzen
+Nicht übersetzt werden KickAss-Segmente, `.struct`, `.define`, `.disk`, `.file`, `LoadPicture`, `Hashtable` und Plugins, 64tass-Strukturen und längere Funktionen, eigene Zeichentabellen und der 65816. Solche Zeilen stehen als `TODO`-Kommentar im Ergebnis und unter „Zu tun“.
+
+64tass-Ergebnisse immer mit `-C -a` assemblieren. Der ganze Befehl steht in der Kopfzeile.
+
+## Wie getestet wurde
+- 94 ACME-Programme nach 64tass übersetzt: alle byte-identisch, auch auf dem Rückweg.
+- KickAss-Ausgabe: Kick Assembler selbst stand beim Testen **nicht** zur Verfügung. Geprüft ist sie nach dem Handbuch und über den Rückweg KickAss → ACME und KickAss → 64tass (dieselben 94 Programme, alle byte-identisch). Mit eingerichteter `KickAss.jar` zeigt **Prüfen**, ob das echte Ergebnis stimmt.
+
+## Download
+Fertige Versionen gibt es unter **Releases**. Die macOS-App ist nicht signiert, deshalb einmal `xattr -cr /Applications/C64-ASM-CONV.app` im Terminal ausführen.
+
+## Selbst bauen
+Voraussetzungen: Rust (stable), Node.js 20, unter Linux die Tauri-Abhängigkeiten (`libwebkit2gtk-4.1-dev` usw.).
+
+```sh
+npm install
+npm run tauri build
+cargo test -p asmconv-core --release   # braucht acme und 64tass
+```
+
+Ohne Oberfläche: `cargo run --release -p asmconv-core --example conv acme tass spiel.asm ausgabe/`
+
+ACME, 64tass und Kick Assembler gehören ihren Autoren (Marco Baye, Zsolt Kajtár, Mads Nielsen) und sind nicht enthalten.
+
+---
+
+## English
+
+C64-ASM-CONV translates C64 sources between **ACME**, **64tass** and **Kick Assembler**, in all six directions. The app runs on Windows, Linux and macOS (Apple Silicon and Intel), in German and English.
+
+### Features
+- **Translates while you type:** source on the left, result on the right, the matching line is marked
+- **Detects** the assembler when you open, paste or drop a source
+- **Comments and indentation** are kept
+- **Included files** (`!source`, `.include`, `#import`) are translated too
+- **Notes** for every place you should look at, with a jump to the line
+- **Check:** builds original and translation with the installed assemblers and compares every byte
+- **History** of the last 100 translations
+- **Day and night**, manual inside the app (`F1`)
+
+### What is translated
+Instructions and illegal opcodes, address widths, global, local and anonymous labels, zones and blocks, constants and variables, calculations, conditions, loops, macros, KickAss pseudo commands and functions, texts with their character sets, data, tables, alignment, `pseudopc`/`.logical`, virtual areas, 64tass sections, binary files, `BasicUpstart2` and SID files from `LoadSid`.
+
+### Limits
+Not translated: KickAss segments, `.struct`, `.define`, `.disk`, `.file`, `LoadPicture`, `Hashtable` and plugins, 64tass structures and longer functions, custom character tables and the 65816. Such lines are in the result as `TODO` comments and listed under "To do".
+
+Always assemble 64tass results with `-C -a`. The full command is in the header.
+
+### How it was tested
+- 94 ACME programs translated to 64tass: all identical byte for byte, also on the way back.
+- KickAss output: Kick Assembler itself was **not** available for testing. The output follows the manual and was checked on the way back, KickAss → ACME and KickAss → 64tass (the same 94 programs, all identical). With `KickAss.jar` set up, **Check** shows whether the real result matches.
+
+### Download
+Ready-made versions are under **Releases**. The macOS app is not signed, so run `xattr -cr /Applications/C64-ASM-CONV.app` once in the terminal.
+
+### Build it yourself
+You need Rust (stable), Node.js 20 and, on Linux, the Tauri dependencies (`libwebkit2gtk-4.1-dev` etc.).
+
+```sh
+npm install
+npm run tauri build
+cargo test -p asmconv-core --release   # needs acme and 64tass
+```
+
+ACME, 64tass and Kick Assembler belong to their authors (Marco Baye, Zsolt Kajtár, Mads Nielsen) and are not included.
