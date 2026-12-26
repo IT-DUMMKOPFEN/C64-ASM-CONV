@@ -6,7 +6,7 @@
 
 C64-ASM-CONV übersetzt C64-Quelltexte zwischen **ACME**, **64tass** und **Kick Assembler**, in alle sechs Richtungen. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 0.1 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 0.2 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app.png)
 
@@ -29,8 +29,10 @@ Nicht übersetzt werden KickAss-Segmente, `.struct`, `.define`, `.disk`, `.file`
 64tass-Ergebnisse immer mit `-C -a` assemblieren. Der ganze Befehl steht in der Kopfzeile.
 
 ## Wie getestet wurde
-- 94 ACME-Programme nach 64tass übersetzt: alle byte-identisch, auch auf dem Rückweg.
-- KickAss-Ausgabe: Kick Assembler selbst stand beim Testen **nicht** zur Verfügung. Geprüft ist sie nach dem Handbuch und über den Rückweg KickAss → ACME und KickAss → 64tass (dieselben 94 Programme, alle byte-identisch). Mit eingerichteter `KickAss.jar` zeigt **Prüfen**, ob das echte Ergebnis stimmt.
+Original und Übersetzung mit den echten Assemblern gebaut (ACME 0.97, 64tass 1.59, Kick Assembler 5.25) und Byte für Byte verglichen:
+- **ACME:** 94 Programme nach 64tass und nach KickAss, alle identisch.
+- **64tass:** vier Bibliotheken aus Prog8 nach ACME und nach KickAss, alle identisch.
+- **KickAss:** 10 der 12 Beispiele aus dem KickAss-Paket nach ACME und nach 64tass identisch. Die zwei übrigen rechnen Bilder mit `LoadPicture` um und erscheinen unter „Zu tun“.
 
 ## Download
 Fertige Versionen gibt es unter **Releases**. Die macOS-App ist nicht signiert, deshalb einmal `xattr -cr /Applications/C64-ASM-CONV.app` im Terminal ausführen.
@@ -41,7 +43,7 @@ Voraussetzungen: Rust (stable), Node.js 20, unter Linux die Tauri-Abhängigkeite
 ```sh
 npm install
 npm run tauri build
-cargo test -p asmconv-core --release   # braucht acme und 64tass
+cargo test -p asmconv-core --release   # braucht acme und 64tass, mit KICKASS_JAR=… auch KickAss
 ```
 
 Ohne Oberfläche: `cargo run --release -p asmconv-core --example conv acme tass spiel.asm ausgabe/`
@@ -73,8 +75,10 @@ Not translated: KickAss segments, `.struct`, `.define`, `.disk`, `.file`, `LoadP
 Always assemble 64tass results with `-C -a`. The full command is in the header.
 
 ### How it was tested
-- 94 ACME programs translated to 64tass: all identical byte for byte, also on the way back.
-- KickAss output: Kick Assembler itself was **not** available for testing. The output follows the manual and was checked on the way back, KickAss → ACME and KickAss → 64tass (the same 94 programs, all identical). With `KickAss.jar` set up, **Check** shows whether the real result matches.
+Original and translation were built with the real assemblers (ACME 0.97, 64tass 1.59, Kick Assembler 5.25) and compared byte by byte:
+- **ACME:** 94 programs to 64tass and to KickAss, all identical.
+- **64tass:** four libraries from Prog8 to ACME and to KickAss, all identical.
+- **KickAss:** 10 of the 12 examples in the KickAss package to ACME and to 64tass, identical. The other two convert pictures with `LoadPicture` and are listed under "To do".
 
 ### Download
 Ready-made versions are under **Releases**. The macOS app is not signed, so run `xattr -cr /Applications/C64-ASM-CONV.app` once in the terminal.
@@ -85,7 +89,7 @@ You need Rust (stable), Node.js 20 and, on Linux, the Tauri dependencies (`libwe
 ```sh
 npm install
 npm run tauri build
-cargo test -p asmconv-core --release   # needs acme and 64tass
+cargo test -p asmconv-core --release   # needs acme and 64tass, with KICKASS_JAR=… KickAss too
 ```
 
 ACME, 64tass and Kick Assembler belong to their authors (Marco Baye, Zsolt Kajtár, Mads Nielsen) and are not included.

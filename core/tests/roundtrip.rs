@@ -1,7 +1,8 @@
 //! Translates the feature files in tests/data in every direction, assembles
 //! original and result with the real assemblers and compares the bytes.
-//! Needs `acme` and `64tass` in the PATH. Kick Assembler is not free to
-//! distribute, so Kick results are checked by translating them back.
+//! Needs `acme` and `64tass` in the PATH. With KICKASS_JAR set to the path of
+//! KickAss.jar, Kick sources and results are assembled too; without it they
+//! are checked by translating them back.
 use asmconv_core::*;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -83,7 +84,11 @@ fn assemble(s: &Src, tag: &str) -> Vec<u8> {
             c.args(["-q", "-C", "-a", "-o", "out.prg"]);
             c
         }
-        Dialect::Kick => unreachable!(),
+        Dialect::Kick => {
+            let mut c = Command::new("java");
+            c.args(["-jar", &jar().unwrap(), "-o", "out.prg"]);
+            c
+        }
     };
     let o = c
         .arg(&s.main)
@@ -100,6 +105,46 @@ fn assemble(s: &Src, tag: &str) -> Vec<u8> {
     let b = std::fs::read(dir.join("out.prg")).unwrap();
     std::fs::remove_dir_all(&dir).ok();
     b
+}
+
+fn jar() -> Option<String> {
+    std::env::var("KICKASS_JAR").ok()
+}
+
+/// Memory picture: unused bytes at the edges do not count.
+fn image(b: &[u8]) -> Vec<u8> {
+    let at = b[0] as usize | (b[1] as usize) << 8;
+    let mut m = vec![0; 0x20000];
+    m[at..at + b.len() - 2].copy_from_slice(&b[2..]);
+    m
+}
+
+#[test]
+fn real_kick_assembler() {
+    if jar().is_none() {
+        eprintln!("KICKASS_JAR is not set: skipped");
+        return;
+    }
+    for (d, f) in [
+        (Dialect::Acme, "acme.asm"),
+        (Dialect::Acme, "acme2.asm"),
+        (Dialect::Tass, "tass.asm"),
+        (Dialect::Kick, "kick.asm"),
+        (Dialect::Kick, "kick2.asm"),
+    ] {
+        let s = load(d, f);
+        let want = image(&assemble(&s, &format!("real-{}", f)));
+        for t in [Dialect::Acme, Dialect::Tass, Dialect::Kick] {
+            if t != d {
+                assert!(
+                    image(&assemble(&to(&s, t), &format!("real-{}-{}", f, t.id()))) == want,
+                    "{} -> {:?}",
+                    f,
+                    t
+                );
+            }
+        }
+    }
 }
 
 #[test]

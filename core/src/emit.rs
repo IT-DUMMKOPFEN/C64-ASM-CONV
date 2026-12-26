@@ -36,6 +36,7 @@ pub struct Emit<'s, 'a> {
     indent: String,
     trim: bool,
     problem: Option<(String, String)>,
+    serious: bool,
     note: Option<String>,
     pub raw_enc_used: bool,
     unroll: usize,
@@ -82,6 +83,7 @@ impl<'s, 'a> Emit<'s, 'a> {
             indent: String::new(),
             trim: false,
             problem: None,
+            serious: false,
             note: None,
             raw_enc_used: false,
             unroll: 0,
@@ -242,6 +244,11 @@ impl<'s, 'a> Emit<'s, 'a> {
             de: de.into(),
             en: en.into(),
         });
+    }
+    /// The result cannot be assembled like this.
+    fn broken(&mut self, de: &str, en: &str) {
+        self.trouble(de, en);
+        self.serious = true;
     }
     fn trouble(&mut self, de: &str, en: &str) {
         if self.problem.is_none() {
@@ -459,7 +466,7 @@ impl<'s, 'a> Emit<'s, 'a> {
                     }
                     ("size", 0) if !self.kick() => (format!("len({})", os), ATOM),
                     _ => {
-                        self.trouble(
+                        self.broken(
                             &format!("„.{}()“ gibt es im Ziel nicht", m),
                             &format!("\".{}()\" does not exist in the target", m),
                         );
@@ -713,7 +720,7 @@ impl<'s, 'a> Emit<'s, 'a> {
                     Lshr => ">>>",
                     _ => ">>",
                 };
-                if op == Lshr && !acme {
+                if op == Lshr && self.tass() {
                     self.trouble(
                         "„>>>“ (vorzeichenlos schieben) bitte prüfen",
                         "Please check \">>>\" (unsigned shift)",
@@ -822,7 +829,7 @@ impl<'s, 'a> Emit<'s, 'a> {
                         if v < 0.0 { UNARY } else { ATOM },
                     );
                 }
-                self.trouble(&format!("Funktion „{}()“ mit mehreren Anweisungen: Ergebnis kann hier nicht berechnet werden", f), &format!("Function \"{}()\" with several statements: the result cannot be calculated here", f));
+                self.broken(&format!("Funktion „{}()“ mit mehreren Anweisungen: Ergebnis kann hier nicht berechnet werden", f), &format!("Function \"{}()\" with several statements: the result cannot be calculated here", f));
             } else if !acme {
                 let l: Vec<String> = a.iter().map(|x| self.e(x)).collect();
                 return (
@@ -1055,7 +1062,7 @@ impl<'s, 'a> Emit<'s, 'a> {
             }
             ("toHexString", [x]) if tass => (format!("format(\"%x\", {})", self.e(x)), ATOM),
             _ => {
-                self.trouble(
+                self.broken(
                     &format!("Funktion „{}()“ gibt es im Ziel nicht", f),
                     &format!("Function \"{}()\" does not exist in the target", f),
                 );
@@ -1173,8 +1180,22 @@ impl<'s, 'a> Emit<'s, 'a> {
                     && !self.kick()
                     && self.known(e).is_some_and(|v| !(-128.0..256.0).contains(&v));
                 self.trim = false;
+                let mut label = false;
+                e.walk(&mut |x| {
+                    label |= matches!(x, Expr::Sym { id: Some(i), .. } if self.s.syms[*i].kind == SK::Label);
+                });
+                // Kick cuts every value to 8 bits
+                let over = over
+                    || label
+                        && self.src() == Dialect::Kick
+                        && !self.kick()
+                        && !matches!(
+                            e.strip(),
+                            Expr::Un(UnOp::Lo | UnOp::Hi | UnOp::Bank, _)
+                                | Expr::Bin(BinOp::And | BinOp::Mod | BinOp::Sub, ..)
+                        );
                 if over {
-                    format!("#<({})", self.t(e))
+                    format!("#<{}", self.p(e, W::Trunc, UNARY + 1))
                 } else if self.is_str(e) {
                     self.e(e)
                 } else {
@@ -1512,7 +1533,8 @@ impl<'s, 'a> Emit<'s, 'a> {
                     None => segs.push(Seg::E(format!("${:02x}", b))),
                 },
                 B::E(x) => {
-                    if let (true, Expr::Call(f, a)) = (self.acme(), &x) {
+                    // a text of unknown length keeps Kick from resolving anything behind it
+                    if let (true, Expr::Call(f, a)) = (!self.tass(), &x) {
                         if matches!(f.as_str(), "decstr" | "toIntString" | "format" | "str") {
                             let n = a.last().cloned().unwrap_or(Expr::int(0));
                             let n = if f == "decstr" || f == "toIntString" {
@@ -1620,7 +1642,7 @@ impl<'s, 'a> Emit<'s, 'a> {
             .map(|v| format!("{}", v as i64))
     }
 
-    /// Decimal digits of an address, for ACME (`SYS` lines).
+    /// Decimal digits of an address (`SYS` lines).
     fn digits(&mut self, e: &Expr) -> Vec<String> {
         if let Some(v) = self.known(e) {
             return (v as i64)
@@ -1629,19 +1651,23 @@ impl<'s, 'a> Emit<'s, 'a> {
                 .map(|b| format!("${:02x}", b))
                 .collect();
         }
-        let n = if self.org >= 10000 { 5 } else { 4 };
+        let base = match e.strip() {
+            Expr::Sym { id: Some(i), .. } => self.s.syms[*i].base as i64,
+            _ => self.org,
+        };
+        let n = if base >= 10000 { 5 } else { 4 };
         let s = self.p(e, W::Num, MUL);
         self.msg(
             Level::Info,
-            &format!(
-                "Adresse als Text: ACME bekommt {} Ziffern einzeln berechnet.",
-                n
-            ),
-            &format!(
-                "Address as text: ACME gets {} digits, calculated one by one.",
-                n
-            ),
+            &format!("Adresse als Text: {} Ziffern, einzeln berechnet.", n),
+            &format!("Address as text: {} digits, calculated one by one.", n),
         );
+        if self.kick() {
+            return (0..n)
+                .rev()
+                .map(|k| format!("$30 + mod(floor({} / {}), 10)", s, 10i64.pow(k)))
+                .collect();
+        }
         (0..n)
             .rev()
             .map(|k| {
@@ -1973,8 +1999,22 @@ impl<'s, 'a> Emit<'s, 'a> {
 
     fn finish_problem(&mut self) {
         if let Some((de, en)) = self.problem.take() {
-            self.msg(Level::Warn, &format!("{}.", de), &format!("{}.", en));
+            let l = if self.serious {
+                Level::Error
+            } else {
+                Level::Warn
+            };
+            self.msg(l, &format!("{}.", de), &format!("{}.", en));
+            if self.serious {
+                let t = format!(
+                    "{} TODO: {}",
+                    self.cm(),
+                    if self.german { &de } else { &en }
+                );
+                self.push(t);
+            }
         }
+        self.serious = false;
     }
 
     fn block_head(&mut self, st: &Stmt, head: String) -> String {
@@ -2067,6 +2107,12 @@ impl<'s, 'a> Emit<'s, 'a> {
                 } else {
                     let mut late = *kind == AssignKind::Label && self.src() == Dialect::Kick
                         || s.refs.iter().any(|r| r.0 < s.order);
+                    // only labels can be reached as block.name
+                    late |= self
+                        .s
+                        .in_kind(s.body, BK::Block)
+                        .is_some_and(|b| s.refs.iter().any(|r| !self.s.inside(r.1, b)))
+                        && !self.is_str(expr);
                     expr.walk(&mut |x| match x {
                         Expr::Pc | Expr::Anon { .. } | Expr::Sym { id: None, .. } => late = true,
                         Expr::Sym { id: Some(j), .. } => {
@@ -2256,7 +2302,7 @@ impl<'s, 'a> Emit<'s, 'a> {
                 fill,
             } => self.align(st, interval, rest.as_ref(), fill.as_ref()),
             Kind::Binary { file, skip, len } => {
-                let q = format!("\"{}\"", file);
+                let q = format!("\"{}\"", self.asset(file));
                 let s = skip.as_ref().map(|e| self.e(e));
                 let n = len.as_ref().map(|e| self.e(e));
                 let l = match self.dst() {
@@ -2284,14 +2330,10 @@ impl<'s, 'a> Emit<'s, 'a> {
                 self.put(st, vec![l]);
             }
             Kind::Include { file, idx, .. } => {
-                let mut f = file.clone();
-                if let Some(i) = idx {
-                    let new = self.names[*i].rsplit('/').next().unwrap_or("").to_string();
-                    f = match file.replace('\\', "/").rfind('/') {
-                        Some(p) => format!("{}{}", &file[..p + 1], new),
-                        None => new,
-                    };
-                }
+                let f = match idx {
+                    Some(i) => self.path_to(&self.names[*i].clone()),
+                    None => self.asset(file),
+                };
                 let l = match self.dst() {
                     Dialect::Acme => format!("!source \"{}\"", f),
                     Dialect::Tass => format!(".include \"{}\"", f),
@@ -2590,6 +2632,7 @@ impl<'s, 'a> Emit<'s, 'a> {
             // plain output while assembling: only a comment there
             (_, MsgLevel::Info) => {
                 self.problem = None;
+                self.serious = false;
                 let l = format!("{} print: {}", self.cm(), t);
                 return self.put(st, vec![l]);
             }
@@ -2608,6 +2651,10 @@ impl<'s, 'a> Emit<'s, 'a> {
             return self.put(st, vec![l]);
         }
         let c = self.x(c, W::Bool).0;
+        if self.kick() && *level == MsgLevel::Error {
+            // .if must be known in the first pass, .errorif need not
+            return self.put(st, vec![format!(".errorif {}, {}", c, t)]);
+        }
         let l = if self.acme() {
             format!("!if {} {{ {} }}", c, line)
         } else {
@@ -2715,6 +2762,44 @@ impl<'s, 'a> Emit<'s, 'a> {
         }
     }
 
+    fn dir(&self) -> String {
+        let n = &self.names[self.file];
+        n.rfind('/')
+            .map_or(String::new(), |p| n[..p + 1].to_string())
+    }
+
+    /// Path of a file as the target wants it. ACME starts at the main file,
+    /// the others at the file that contains the line.
+    fn path_to(&self, full: &str) -> String {
+        if self.acme() {
+            return full.to_string();
+        }
+        let d = self.dir();
+        let mut from: Vec<&str> = d.split('/').filter(|x| !x.is_empty()).collect();
+        let mut to: Vec<&str> = full.split('/').collect();
+        while !from.is_empty() && to.len() > 1 && from[0] == to[0] {
+            from.remove(0);
+            to.remove(0);
+        }
+        format!("{}{}", "../".repeat(from.len()), to.join("/"))
+    }
+
+    /// Binary or unknown file: looked up next to its source first.
+    fn asset(&self, file: &str) -> String {
+        let d = self.dir();
+        if d.is_empty() {
+            return file.to_string();
+        }
+        let near = crate::parse::normalize(&format!("{}{}", d, file));
+        let is_near = (self.s.load)(&near).is_some();
+        match (is_near, self.acme()) {
+            (true, true) => near,
+            (true, false) => file.to_string(),
+            (false, _) if (self.s.load)(file).is_some() => self.path_to(file),
+            _ => file.to_string(),
+        }
+    }
+
     /// Is anything inside this body used from outside?
     fn path_used(&self, sid: usize) -> bool {
         self.s
@@ -2785,39 +2870,34 @@ impl<'s, 'a> Emit<'s, 'a> {
     ) {
         let used = var.is_some_and(|v| !self.s.syms[v].refs.is_empty());
         let c = self.t(count);
-        // .fill n, [a,b,c]: the list repeats
-        if let Expr::List(l) = value.strip() {
-            match self.known(count) {
-                Some(n) if n <= 1024.0 && !l.is_empty() => {
-                    let ids = var;
-                    let items: Vec<Expr> = (0..n as usize)
-                        .map(|k| {
-                            let mut e = l[k % l.len()].clone();
-                            e.walk_mut(&mut |x| {
-                                if matches!(x, Expr::Sym { id, .. } if id.is_some() && *id == ids) {
-                                    *x = Expr::int(k as i64);
-                                }
-                            });
-                            e
-                        })
-                        .collect();
-                    let lines: Lines = items
-                        .chunks(16)
-                        .flat_map(|c| self.data(size, false, c))
-                        .collect();
-                    return self.put(st, lines);
+        // .fill n, [a,b,c]: the whole list n times
+        let list: Vec<Expr> = match value.strip() {
+            Expr::List(l) if var.is_some() => l.clone(),
+            _ => vec![],
+        };
+        if let (false, Some(n)) = (list.is_empty(), self.known(count)) {
+            if n * list.len() as f64 <= 64.0 {
+                let mut items = vec![];
+                for k in 0..n as i64 {
+                    for e in &list {
+                        let mut e = e.clone();
+                        e.walk_mut(&mut |x| {
+                            if matches!(x, Expr::Sym { id, .. } if id.is_some() && *id == var) {
+                                *x = Expr::int(k);
+                            }
+                        });
+                        items.push(e);
+                    }
                 }
-                _ => {
-                    return self.raw_line(
-                        st,
-                        ".fill n, [..]",
-                        "Muster-Liste mit unbekannter Länge",
-                        "Pattern list with unknown length",
-                    )
-                }
+                let lines: Lines = items
+                    .chunks(16)
+                    .flat_map(|c| self.data(size, false, c))
+                    .collect();
+                return self.put(st, lines);
             }
         }
-        if !used && size == 1 && !lohi {
+        let list_form = !list.is_empty();
+        if !used && size == 1 && !lohi && !list_form {
             let v = self.item(value, 1);
             let l = if self.acme() {
                 format!("!fill {}, {}", c, v)
@@ -2849,7 +2929,14 @@ impl<'s, 'a> Emit<'s, 'a> {
         let mut lines: Lines = vec![];
         let one = |s: &mut Self, v: &Expr, lines: &mut Lines| {
             let h = head(s);
-            let d = s.item(v, size);
+            let d = match v {
+                Expr::List(l) => l
+                    .iter()
+                    .map(|e| s.item(e, size))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                v => s.item(v, size),
+            };
             let w = match (s.acme(), size) {
                 (true, 1) => "!byte",
                 (true, _) => "!word",
@@ -2884,7 +2971,7 @@ impl<'s, 'a> Emit<'s, 'a> {
             lines.extend(lab(self, 1));
             one(self, &Expr::Un(UnOp::Hi, Box::new(v)), &mut lines);
         } else {
-            one(self, value, &mut lines);
+            one(self, value.strip(), &mut lines);
         }
         if !st.labels.is_empty() {
             let mut s = st.clone();
@@ -2929,7 +3016,7 @@ impl<'s, 'a> Emit<'s, 'a> {
     fn looping(&mut self, st: &Stmt, var: &str, id: Option<Id>, kind: &LoopKind, body: &Body) {
         let v = id.map_or(var.to_string(), |i| self.s.syms[i].out.clone());
         let labels = self.s.bodies[body.sid].labels;
-        let one = |e: &Expr| -> Expr { Expr::bin(BinOp::Add, e.clone(), Expr::int(1)) };
+        let one = |e: &Expr| -> Expr { plus_one(e) };
         // everything as start / condition / step
         let mut simple: Option<(Expr, Expr, bool)> = None; // start, last value, up
         match kind {
@@ -3082,6 +3169,55 @@ impl<'s, 'a> Emit<'s, 'a> {
         self.loop_body(st, h, body, ".endfor");
     }
 
+    fn static_if(&mut self, st: &Stmt, branches: &[(Cond, Body)], other: Option<&Body>) {
+        let ind = self.ind(st);
+        let mut names = vec![];
+        for (c, _) in branches {
+            self.unroll += 1;
+            let n = format!("IF_{}", self.unroll);
+            let (yes, t) = match c {
+                Cond::Expr(e) => (
+                    self.known(e).is_some_and(|v| v != 0.0),
+                    self.x(e, W::Bool).0,
+                ),
+                Cond::IfDef(x, id) => (id.is_some(), format!("ifdef {}", x)),
+                Cond::IfNDef(x, id) => (id.is_none(), format!("ifndef {}", x)),
+            };
+            self.push(format!("{}{} {} = ({})", ind, self.cm(), n, t));
+            if yes {
+                self.push(format!("{}#define {}", ind, n));
+            }
+            names.push(n);
+        }
+        self.msg(
+            Level::Info,
+            "Beide Zweige definieren denselben Namen. Die Bedingung ist deshalb beim Übersetzen fest entschieden (#define).",
+            "Both branches define the same name, so the condition was decided while translating (#define).",
+        );
+        for (k, (n, (_, b))) in names.iter().zip(branches).enumerate() {
+            let h = format!("{} {}", if k == 0 { "#if" } else { "#elif" }, n);
+            if k == 0 {
+                self.put(
+                    &Stmt {
+                        kind: Kind::Drop(String::new()),
+                        ..st.clone()
+                    },
+                    vec![h],
+                );
+            } else {
+                self.push(format!("{}{}", ind, h));
+            }
+            self.body(b, &ind);
+        }
+        let mut last = &branches[branches.len() - 1].1;
+        if let Some(o) = other {
+            self.push(format!("{}#else", ind));
+            self.body(o, &ind);
+            last = o;
+        }
+        self.end_line(&ind, "#endif", last);
+    }
+
     fn cond(&mut self, st: &Stmt, branches: &[(Cond, Body)], other: Option<&Body>) {
         if branches.is_empty() {
             return self.raw_line(st, "if", "Bedingung fehlt", "Condition is missing");
@@ -3110,6 +3246,36 @@ impl<'s, 'a> Emit<'s, 'a> {
                     return self.end_line(&ind, ".endweak", b);
                 }
             }
+        }
+        if let (true, [(Cond::Expr(c), b)], None) = (self.kick(), branches, other) {
+            let v: Vec<&Stmt> = b
+                .stmts
+                .iter()
+                .filter(|s| !matches!(s.kind, Kind::Empty))
+                .collect();
+            if let [Stmt {
+                kind:
+                    Kind::Msg {
+                        level: MsgLevel::Error,
+                        cond: None,
+                        items,
+                    },
+                comment,
+                ..
+            }] = &v[..]
+            {
+                let mut s = st.clone();
+                s.comment = s.comment.or(comment.clone());
+                return self.message(&s, &MsgLevel::Error, Some(c), items);
+            }
+        }
+        // decided while translating: "#if IF_1" with the condition as a comment
+        if pre
+            && self.kick()
+            && self.src() != Dialect::Kick
+            && branches.iter().any(|b| matches!(b.0, Cond::Expr(_)))
+        {
+            return self.static_if(st, branches, other);
         }
         let ind = self.ind(st);
         let n = branches.len();
@@ -3375,6 +3541,197 @@ impl<'s, 'a> Emit<'s, 'a> {
         self.put(st, vec![t.trim_end().to_string()]);
     }
 
+    /// Operand that an expression stands for inside a pseudo command.
+    fn arg_mode(&mut self, e: &Expr) -> Option<Mode> {
+        match e.strip() {
+            Expr::Sym { id: Some(i), .. } => self
+                .order_subst
+                .iter()
+                .rev()
+                .find_map(|s| s.get(i))
+                .cloned(),
+            Expr::Call(f, a) if f == "CmdArgument" && a.len() == 2 => {
+                let mut t = a[0].clone();
+                self.rewrite(&mut t);
+                let mut v = a[1].clone();
+                self.rewrite(&mut v);
+                let v = self.freeze(&v);
+                Some(match self.known(&t)? as usize {
+                    0 => Mode::None,
+                    1 => Mode::Imm(v),
+                    2 => Mode::Addr(v),
+                    3 => Mode::AddrX(v),
+                    4 => Mode::AddrY(v),
+                    5 => Mode::Ind(v),
+                    6 => Mode::IndX(v),
+                    7 => Mode::IndY(v),
+                    _ => return None,
+                })
+            }
+            Expr::Call(f, a) => {
+                let (ids, ret, body) =
+                    self.s.func(f).and_then(|i| self.s.funcs.get(&i)).cloned()?;
+                if self.order_subst.len() > 14 {
+                    return None;
+                }
+                let mut m = HashMap::new();
+                for (i, x) in ids.iter().zip(a) {
+                    let v = self
+                        .arg_mode(x)
+                        .unwrap_or_else(|| Mode::Addr(self.freeze(x)));
+                    m.insert(*i, v);
+                }
+                self.order_subst.push(m);
+                let r = if body.is_empty() {
+                    self.arg_mode(&ret)
+                } else {
+                    self.run_func(&body).flatten()
+                };
+                self.order_subst.pop();
+                r
+            }
+            _ => None,
+        }
+    }
+
+    /// `Some(result)` when a `.return` was reached.
+    fn run_func(&mut self, v: &[Stmt]) -> Option<Option<Mode>> {
+        for s in v {
+            match &s.kind {
+                Kind::Return(e) => return Some(self.arg_mode(e)),
+                Kind::If { branches, other } => {
+                    let mut hit = other.as_ref();
+                    for (c, b) in branches {
+                        let Cond::Expr(e) = c else { return Some(None) };
+                        let mut e = e.clone();
+                        self.rewrite(&mut e);
+                        match self.known(&e) {
+                            Some(v) if v != 0.0 => {
+                                hit = Some(b);
+                                break;
+                            }
+                            Some(_) => {}
+                            None => return Some(None),
+                        }
+                    }
+                    if let Some(b) = hit {
+                        if let Some(r) = self.run_func(&b.stmts) {
+                            return Some(r);
+                        }
+                    }
+                }
+                Kind::Empty | Kind::Drop(_) => {}
+                _ => return Some(None),
+            }
+        }
+        None
+    }
+
+    /// `arg.getType()`, `arg.getValue()` and AT_ names become values.
+    fn rewrite(&mut self, e: &mut Expr) {
+        const TYPES: [&str; 8] = [
+            "AT_NONE",
+            "AT_IMMEDIATE",
+            "AT_ABSOLUTE",
+            "AT_ABSOLUTEX",
+            "AT_ABSOLUTEY",
+            "AT_INDIRECT",
+            "AT_IZEROPAGEX",
+            "AT_IZEROPAGEY",
+        ];
+        e.walk_mut(&mut |x| {
+            let new = match x {
+                Expr::Sym { name, id: None } => TYPES
+                    .iter()
+                    .position(|t| t == name)
+                    .map(|k| Expr::int(k as i64)),
+                Expr::Method(o, m, _) if m == "getType" || m == "getValue" => {
+                    self.arg_mode(o).map(|a| {
+                        let (k, v) = match a {
+                            Mode::None => (0, Expr::int(0)),
+                            Mode::Imm(v) => (1, v),
+                            Mode::Addr(v) | Mode::Two(v, _) => (2, v),
+                            Mode::AddrX(v) => (3, v),
+                            Mode::AddrY(v) => (4, v),
+                            Mode::Ind(v) => (5, v),
+                            Mode::IndX(v) => (6, v),
+                            Mode::IndY(v) => (7, v),
+                        };
+                        if m == "getType" {
+                            Expr::int(k)
+                        } else if matches!(v, Expr::Num { .. } | Expr::Sym { .. }) {
+                            v
+                        } else {
+                            Expr::Paren(Box::new(v))
+                        }
+                    })
+                }
+                _ => None,
+            };
+            if let Some(n) = new {
+                *x = n;
+            }
+        });
+    }
+
+    /// Fill in the arguments of a pseudo command and decide its conditions.
+    fn fill_in(&mut self, v: &mut Vec<Stmt>) {
+        let mut out = vec![];
+        for mut s in std::mem::take(v) {
+            match &mut s.kind {
+                Kind::Instr { mode, .. } => {
+                    if let Mode::Addr(e @ Expr::Call(..)) = mode {
+                        if let Some(m) = self.arg_mode(&e.clone()) {
+                            *mode = m;
+                        }
+                    }
+                }
+                Kind::Call { args, .. } => {
+                    for a in args {
+                        if let Arg::Op(Mode::Addr(e @ Expr::Call(..)))
+                        | Arg::Val(e @ Expr::Call(..)) = a
+                        {
+                            if let Some(m) = self.arg_mode(&e.clone()) {
+                                *a = Arg::Op(m);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            for e in crate::tass::stmt_exprs(&mut s.kind) {
+                self.rewrite(e);
+            }
+            if let Kind::If { branches, other } = &mut s.kind {
+                let vals: Vec<Option<f64>> = branches
+                    .iter()
+                    .map(|(c, _)| {
+                        if let Cond::Expr(e) = c {
+                            self.known(e)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                if vals.iter().all(|v| v.is_some()) {
+                    let k = vals.iter().position(|v| *v != Some(0.0));
+                    let mut b = match k {
+                        Some(k) => std::mem::take(&mut branches[k].1.stmts),
+                        None => other.take().map(|b| b.stmts).unwrap_or_default(),
+                    };
+                    self.fill_in(&mut b);
+                    out.extend(b);
+                    continue;
+                }
+            }
+            for b in s.bodies_mut() {
+                self.fill_in(&mut b.stmts);
+            }
+            out.push(s);
+        }
+        *v = out;
+    }
+
     /// ACME has no operands as macro arguments, 64tass splits `tab,x` at the comma.
     fn inlined(&self, id: Option<Id>) -> bool {
         id.is_some_and(|i| {
@@ -3451,6 +3808,7 @@ impl<'s, 'a> Emit<'s, 'a> {
         self.order_subst.push(m);
         let line = self.line;
         let mut b = body.clone();
+        self.fill_in(&mut b.stmts);
         let base = if ind.is_empty() {
             "        ".to_string()
         } else {
@@ -3585,5 +3943,22 @@ fn hard_brackets(s: &str) -> String {
     match matching(s) {
         Some(i) => format!("[{}]{}", &s[1..i], &s[i + 1..]),
         None => s.to_string(),
+    }
+}
+
+/// `n` → `n+1`, calculated for plain numbers.
+fn plus_one(e: &Expr) -> Expr {
+    match e {
+        Expr::Num {
+            v,
+            kind: NumKind::Dec,
+            ..
+        } => Expr::int(*v as i64 + 1),
+        Expr::Num {
+            v,
+            kind: NumKind::Hex,
+            ..
+        } => Expr::hex(*v as i64 + 1),
+        e => Expr::bin(BinOp::Add, e.clone(), Expr::int(1)),
     }
 }

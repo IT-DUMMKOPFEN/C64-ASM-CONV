@@ -58,6 +58,8 @@ pub struct Sym {
     pub export: bool,
     pub predeclare: bool,
     pub zp: bool,
+    /// last fixed address in front of the label
+    pub base: f64,
     pub region: String,
     pub anon: Option<AnonInfo>,
     /// body that holds the names inside this label
@@ -136,6 +138,8 @@ pub struct Sem<'a> {
     pub call_names: HashMap<(usize, usize), String>,
     conds: Vec<(Expr, bool)>,
     call_labels: Vec<(Id, String)>,
+    /// all conditions: branches and else branch
+    ifs: Vec<(Vec<(Cond, usize)>, Option<usize>)>,
     /// functions: parameters, result, longer body
     pub funcs: HashMap<Id, (Vec<Id>, Expr, Vec<Stmt>)>,
     pass: u8,
@@ -150,6 +154,7 @@ pub struct Sem<'a> {
     cheaps: Vec<HashMap<String, Id>>,
     region: String,
     zp_area: bool,
+    org: f64,
     anon_cursor: usize,
     anons: Vec<Id>,
     visited: HashSet<usize>,
@@ -181,67 +186,8 @@ pub fn kick_color(n: &str) -> Option<i64> {
     lower_builtin(n)
 }
 
-const KICK_WORDS: &[&str] = &[
-    "PI",
-    "E",
-    "abs",
-    "acos",
-    "asin",
-    "atan",
-    "atan2",
-    "cbrt",
-    "ceil",
-    "cos",
-    "cosh",
-    "exp",
-    "expm1",
-    "floor",
-    "hypot",
-    "log",
-    "log10",
-    "log1p",
-    "max",
-    "min",
-    "mod",
-    "pow",
-    "random",
-    "round",
-    "signum",
-    "sin",
-    "sinh",
-    "sqrt",
-    "tan",
-    "tanh",
-    "toDegrees",
-    "toRadians",
-    "toIntString",
-    "toHexString",
-    "toBinaryString",
-    "toOctalString",
-    "List",
-    "Hashtable",
-    "Vector",
-    "Matrix",
-    "LoadSid",
-    "LoadBinary",
-    "LoadPicture",
-    "createFile",
-    "CmdArgument",
-    "BasicUpstart",
-    "BasicUpstart2",
-    "cmdLineVars",
-    "true",
-    "false",
-    "null",
-    "else",
-    "new",
-    "var",
-    "return",
-    "function",
-    "if",
-    "for",
-    "while",
-];
+/// Kick keeps functions, macros and values apart, only these are taken.
+const KICK_WORDS: &[&str] = &["true", "false", "null", "var"];
 const TASS_WORDS: &[&str] = &[
     "a", "x", "y", "s", "p", "d", "b", "k", "z", "r", "abs", "acos", "address", "all", "any",
     "asin", "atan", "atan2", "bits", "bool", "bytes", "cbrt", "ceil", "code", "cos", "cosh", "deg",
@@ -281,11 +227,12 @@ const ACME_WORDS: &[&str] = &[
 
 pub fn reserved(d: Dialect, n: &str) -> bool {
     let l = n.to_ascii_lowercase();
-    if ops::canon(d, &l, true).is_some() {
+    // in Kick a label may be called like an instruction
+    if d != Dialect::Kick && ops::canon(d, &l, true).is_some() {
         return true;
     }
     match d {
-        Dialect::Kick => KICK_WORDS.contains(&n) || lower_builtin(n).is_some(),
+        Dialect::Kick => KICK_WORDS.contains(&n),
         Dialect::Tass => TASS_WORDS.contains(&n),
         Dialect::Acme => ACME_WORDS.contains(&l.as_str()),
     }
@@ -393,6 +340,7 @@ impl<'a> Sem<'a> {
             call_names: HashMap::new(),
             conds: vec![],
             call_labels: vec![],
+            ifs: vec![],
             funcs: HashMap::new(),
             pass: 0,
             order: 0,
@@ -406,6 +354,7 @@ impl<'a> Sem<'a> {
             cheaps: vec![HashMap::new()],
             region: String::new(),
             zp_area: false,
+            org: 0.0,
             anon_cursor: 0,
             anons: vec![],
             visited: HashSet::new(),
@@ -430,7 +379,11 @@ impl<'a> Sem<'a> {
         for (l, m) in std::mem::take(&mut self.call_labels) {
             let inner = self.bodies[0]
                 .names
-                .get(&m)
+                .get(&if self.src == Dialect::Kick {
+                    format!("\u{3}{}", m)
+                } else {
+                    m.clone()
+                })
                 .and_then(|i| self.syms[*i].inner);
             if self.syms[l].inner.is_none() {
                 self.syms[l].inner = inner;
@@ -641,6 +594,7 @@ impl<'a> Sem<'a> {
             export: false,
             predeclare: false,
             zp: self.zp_area && kind == SK::Label,
+            base: self.org,
             region: if name.starts_with('.') && !self.zone_name.is_empty() {
                 self.zone_name.clone()
             } else {
@@ -708,10 +662,16 @@ impl<'a> Sem<'a> {
                 }
             }
         }
+        // Kick keeps functions, macros and values apart
+        let key = match (self.src, kind) {
+            (Dialect::Kick, SK::Func) => format!("\u{2}{}", name),
+            (Dialect::Kick, SK::Macro) => format!("\u{3}{}", name),
+            _ => name.to_string(),
+        };
         let old = if cheap_or_zone {
             self.lookup(name)
         } else {
-            Self::table_get(&self.bodies[holder].names, name, false)
+            Self::table_get(&self.bodies[holder].names, &key, false)
         };
         if let Some(i) = old {
             if self.syms[i].kind == SK::Param {
@@ -730,7 +690,7 @@ impl<'a> Sem<'a> {
         let i = self.new_sym(name, kind, home);
         self.syms[i].expr = expr.cloned();
         self.syms[i].def_bodies[0] = self.body;
-        self.insert(name, i, holder);
+        self.insert(&key, i, holder);
         *id = Some(i);
         if matches!(kind, SK::Label | SK::Scope) {
             let mut b = self.body;
@@ -824,6 +784,9 @@ impl<'a> Sem<'a> {
             }
             Kind::Org { expr, .. } => {
                 self.expr(expr);
+                if let Expr::Num { v, .. } = expr {
+                    self.org = *v;
+                }
                 if self.pass > 1 {
                     self.zp_area = self.eval(expr).is_some_and(|v| v < 256.0);
                 } else {
@@ -925,12 +888,22 @@ impl<'a> Sem<'a> {
                     };
                     self.conds.push((e, true));
                     self.walk_body(b, kind, scoped);
-                    self.bodies[b.sid].kind = kind;
+                    if self.pass < 3 {
+                        self.bodies[b.sid].kind = kind;
+                    }
                     self.conds.last_mut().unwrap().1 = false;
                 }
                 if let Some(b) = other {
                     self.walk_body(b, kind, scoped);
-                    self.bodies[b.sid].kind = kind;
+                    if self.pass < 3 {
+                        self.bodies[b.sid].kind = kind;
+                    }
+                }
+                if self.pass == 2 {
+                    self.ifs.push((
+                        branches.iter().map(|(c, b)| (c.clone(), b.sid)).collect(),
+                        other.as_ref().map(|b| b.sid),
+                    ));
                 }
                 self.conds.truncate(depth);
             }
@@ -1038,6 +1011,24 @@ impl<'a> Sem<'a> {
                         p.id = Some(i);
                     }
                 }
+                if self.pass == 1 && self.src == Dialect::Kick {
+                    let mut looks = false;
+                    crate::tass::each_expr(&mut body.stmts, &mut |e| {
+                        looks |=
+                            matches!(e, Expr::Method(_, m, _) if m == "getType" || m == "getValue");
+                    });
+                    fn operand_calls(v: &mut [Stmt]) -> bool {
+                        v.iter_mut().any(|s| {
+                            matches!(&s.kind, Kind::Instr { mode: Mode::Addr(Expr::Call(..)), .. })
+                                || matches!(&s.kind, Kind::Call { args, .. } if args.iter().any(|a| matches!(a, Arg::Op(_))))
+                                || s.bodies_mut().into_iter().any(|b| operand_calls(&mut b.stmts))
+                        })
+                    }
+                    if looks || *pseudo && operand_calls(&mut body.stmts) {
+                        self.pseudo.insert(id.unwrap());
+                        self.comma_args.insert(id.unwrap());
+                    }
+                }
                 self.stmts(&mut body.stmts);
                 self.conds = conds;
                 self.body = parent;
@@ -1102,7 +1093,7 @@ impl<'a> Sem<'a> {
                     } else {
                         name.clone()
                     };
-                    *id = self.resolve_path(&key);
+                    *id = self.resolve_kind(&key, "\u{3}");
                     if let Some(i) = *id {
                         let r = (self.order, self.body);
                         self.syms[i].refs.push(r);
@@ -1403,15 +1394,25 @@ impl<'a> Sem<'a> {
 
     /// Resolve `a`, `a.b.c`.
     fn resolve_path(&mut self, name: &str) -> Option<Id> {
-        if let Some(i) = self.lookup(name) {
+        self.resolve_kind(name, "")
+    }
+
+    /// `mark`: which of Kick's name tables is meant for the last part.
+    fn resolve_kind(&mut self, name: &str, mark: &str) -> Option<Id> {
+        let mark = if self.src == Dialect::Kick { mark } else { "" };
+        if let Some(i) = self.lookup(&format!("{}{}", mark, name)) {
             return Some(i);
         }
         if self.src == Dialect::Acme {
             return None;
         }
-        let mut it = name.split('.');
-        let mut id = self.lookup(it.next()?)?;
-        for part in it {
+        let parts: Vec<&str> = name.split('.').collect();
+        if parts.len() < 2 {
+            return None;
+        }
+        let mut id = self.lookup(parts[0])?;
+        for (k, part) in parts.iter().enumerate().skip(1) {
+            let last = k == parts.len() - 1;
             if self.syms[id].media.is_some() {
                 let want = format!("{}_{}", self.syms[id].name, part);
                 id = *self.syms[id]
@@ -1421,7 +1422,8 @@ impl<'a> Sem<'a> {
                 continue;
             }
             let inner = self.syms[id].inner?;
-            id = Self::table_get(&self.bodies[inner].names, part, self.src == Dialect::Tass)?;
+            let n = format!("{}{}", if last { mark } else { "" }, part);
+            id = Self::table_get(&self.bodies[inner].names, &n, self.src == Dialect::Tass)?;
         }
         Some(id)
     }
@@ -1514,6 +1516,7 @@ impl<'a> Sem<'a> {
                             self.msg(Level::Info, "Farbnamen von KickAss (BLACK, WHITE …) werden als Zahlen eingesetzt.", "Colour names of KickAss (BLACK, WHITE …) are replaced by numbers.");
                         }
                     }
+                    (Dialect::Kick, a) if a.starts_with("AT_") || a.starts_with("BF_") => {}
                     _ => {
                         if self.unknown.insert(n.clone()) {
                             self.msg(
@@ -1577,9 +1580,17 @@ impl<'a> Sem<'a> {
                     }
                 }
             }
+            Expr::Method(o, m, _) if m == "getBackgroundColor" => {
+                if let Expr::Sym { name, .. } = &**o {
+                    let md = self.lookup(name).and_then(|i| self.syms[i].media.clone());
+                    if let Some(b) = md.filter(|m| m.koala).and_then(|m| (self.load)(&m.file)) {
+                        *x = Expr::int(*b.get(10002).unwrap_or(&0) as i64);
+                    }
+                }
+            }
             Expr::Call(f, _) => {
                 let f = f.clone();
-                if let Some(i) = self.resolve_path(&f) {
+                if let Some(i) = self.resolve_kind(&f, "\u{2}") {
                     if self.syms[i].kind == SK::Func {
                         self.syms[i].refs.push((o, b));
                     }
@@ -1591,6 +1602,7 @@ impl<'a> Sem<'a> {
 
     /// Function symbol that `name(...)` calls from the current place.
     pub fn func(&self, name: &str) -> Option<Id> {
+        let name = name.rsplit('.').next().unwrap_or(name);
         self.syms
             .iter()
             .position(|s| s.kind == SK::Func && s.name == name)
@@ -2041,7 +2053,7 @@ impl<'a> Sem<'a> {
             (_, BK::Root | BK::Macro | BK::Func) => true,
             (Dialect::Tass, BK::Block) | (Dialect::Kick, BK::Block | BK::Space) => true,
             (Dialect::Tass | Dialect::Acme, BK::Loop) => i.labels,
-            (Dialect::Kick, BK::Loop | BK::If | BK::Pseudo) => true,
+            (Dialect::Kick, BK::Loop | BK::If) => true,
             _ => false,
         }
     }
@@ -2058,6 +2070,70 @@ impl<'a> Sem<'a> {
         while b != 0 {
             self.bodies[b].labels = true;
             b = self.bodies[b].parent;
+        }
+    }
+
+    /// Kick knows a name only once at the top level, even when the two
+    /// definitions are in branches that exclude each other.
+    fn double_names(&mut self) {
+        if self.dst != Dialect::Kick {
+            return;
+        }
+        for i in 0..self.syms.len() {
+            let s = &self.syms[i];
+            if s.defs < 2 || !matches!(s.kind, SK::Const | SK::Label) || s.anon.is_some() {
+                continue;
+            }
+            let early = s.refs.iter().any(|r| self.when(r.0, r.1, 0) < s.order);
+            if s.kind == SK::Const && !early {
+                // set in every branch, read afterwards: a variable does it
+                self.syms[i].kind = SK::Var;
+                self.syms[i].predeclare = true;
+                continue;
+            }
+            let bodies = s.def_bodies.clone();
+            for mut b in bodies {
+                while b != 0 {
+                    if self.bodies[b].kind == BK::If {
+                        self.fix_if(b);
+                    }
+                    b = self.bodies[b].parent;
+                }
+            }
+        }
+    }
+
+    /// Turn an `.if` whose conditions are known now into `#if`.
+    fn fix_if(&mut self, b: usize) {
+        let Some(f) = self
+            .ifs
+            .iter()
+            .find(|f| f.1 == Some(b) || f.0.iter().any(|x| x.1 == b))
+            .cloned()
+        else {
+            return;
+        };
+        let known = f.0.iter().all(|(c, _)| match c {
+            Cond::Expr(e) => self.eval(e).is_some(),
+            _ => true,
+        });
+        if !known {
+            let (file, line) = self
+                .syms
+                .iter()
+                .find(|s| s.body == b)
+                .map_or((0, 1), |s| (s.file, s.line));
+            self.messages.push(Message {
+                level: Level::Warn,
+                file,
+                line,
+                de: "Derselbe Name wird in mehreren Zweigen einer Bedingung definiert, die erst beim Assemblieren feststeht. Das kann KickAss nicht.".into(),
+                en: "The same name is defined in several branches of a condition that is only known while assembling. KickAss cannot do that.".into(),
+            });
+            return;
+        }
+        for x in f.0.iter().map(|x| x.1).chain(f.1) {
+            self.bodies[x].kind = BK::PreIf;
         }
     }
 
@@ -2109,6 +2185,7 @@ impl<'a> Sem<'a> {
                 self.mark_labels(i);
             }
         }
+        self.double_names();
         // names used outside of their target scope
         for i in 0..self.syms.len() {
             let s = &self.syms[i];

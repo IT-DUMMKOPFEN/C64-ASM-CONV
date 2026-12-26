@@ -8,8 +8,6 @@ pub struct P<'a> {
     pub i: usize,
     pub d: Dialect,
     pub enc: Enc,
-    /// set when `<a+1` was read in a Kick source: precedence is not documented
-    pub lohi_doubt: bool,
 }
 
 type R<T> = Result<T, String>;
@@ -35,13 +33,7 @@ pub fn parse_all(s: &str, d: Dialect, enc: Enc) -> R<Expr> {
 
 impl<'a> P<'a> {
     pub fn new(s: &'a [char], d: Dialect, enc: Enc) -> P<'a> {
-        P {
-            s,
-            i: 0,
-            d,
-            enc,
-            lohi_doubt: false,
-        }
+        P { s, i: 0, d, enc }
     }
     pub fn ws(&mut self) {
         while self.i < self.s.len() && self.s[self.i].is_whitespace() {
@@ -105,6 +97,14 @@ impl<'a> P<'a> {
     fn prec(&self, op: BinOp) -> u8 {
         use BinOp::*;
         let acme = self.d == Dialect::Acme;
+        // Kick Assembler: like Java, == binds tighter than &
+        if self.d == Dialect::Kick {
+            match op {
+                Lt | Le | Gt | Ge => return 8,
+                Eq | Ne => return 7,
+                _ => {}
+            }
+        }
         match op {
             Pow => 13,
             Mul | Div | IDiv | Mod => 11,
@@ -168,6 +168,8 @@ impl<'a> P<'a> {
             '*' => (Mul, 1),
             '/' => (Div, 1),
             '%' => (Mod, 1),
+            // x++ inside a calculation is not supported
+            '+' | '-' if n == c && self.d == Dialect::Kick => return None,
             '+' => (Add, 1),
             '-' => (Sub, 1),
             '<' if n == '<' => (Shl, 2),
@@ -389,13 +391,10 @@ impl<'a> P<'a> {
                 };
                 self.i += 1;
                 let min = match d {
-                    Dialect::Tass => 4,
-                    _ => 9,
+                    Dialect::Acme => 9,
+                    _ => 4,
                 };
                 let e = self.binary(min)?;
-                if d == Dialect::Kick && matches!(e, Expr::Bin(..)) {
-                    self.lohi_doubt = true;
-                }
                 Ok(Expr::un(op, e))
             }
             '^' => {

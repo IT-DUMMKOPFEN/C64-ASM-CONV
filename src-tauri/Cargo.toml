@@ -1,6 +1,6 @@
 [package]
 name = "c64-asm-conv"
-version = "0.1.0"
+version = "0.2.0"
 description = "C64-ASM-CONV - translates between ACME, 64tass and Kick Assembler"
 authors = ["IT-Dummkopfen"]
 license = "MIT"

@@ -57,7 +57,7 @@ const I18N = {
 <p><b>Prüfen</b> assembliert Original und Übersetzung mit den Assemblern auf deinem Computer und vergleicht jedes Byte. Unter <b>Einstellungen</b> trägst du ein, wo <code>acme</code>, <code>64tass</code> und <code>KickAss.jar</code> liegen.</p>
 <h3>Hinweise</h3>
 <ul>
-<li><b class="error">Zu tun</b>: Die Zeile konnte nicht übersetzt werden. Sie steht als Kommentar mit <code>TODO</code> im Ergebnis.</li>
+<li><b class="error">Zu tun</b>: Die Zeile konnte nicht übersetzt werden. Die Stelle ist im Ergebnis mit <code>TODO</code> markiert.</li>
 <li><b class="warn">Prüfen</b>: Übersetzt, aber bitte ansehen.</li>
 <li><b class="info">Info</b>: Etwas wurde anders gelöst als im Original.</li>
 </ul>
@@ -69,16 +69,16 @@ const I18N = {
 <ul>
 <li><b>64tass</b> immer mit <code>-C -a</code> aufrufen: <code>-C</code> unterscheidet Groß- und Kleinschreibung, <code>-a</code> wandelt Text in PETSCII.</li>
 <li>Lokale Marken bekommen im Ziel eigene Namen, wenn sie dort sonst doppelt wären.</li>
-<li>Namen, die im Ziel schon vergeben sind (etwa <code>WHITE</code> in KickAss), bekommen einen Unterstrich.</li>
+<li>Namen, die im Ziel schon vergeben sind (etwa <code>x</code> in 64tass), bekommen einen Unterstrich.</li>
 <li>Muss ein Befehl 16 Bit breit bleiben (<code>lda $0002</code> in ACME), wird das ausdrücklich hingeschrieben.</li>
-<li>KickAss-Funktionen gibt es in ACME nicht: Die Rechnung oder das Ergebnis wird eingesetzt. SID-Dateien (<code>LoadSid</code>) werden gelesen und mit ihren Adressen eingetragen.</li>
+<li>KickAss-Pseudokommandos und Funktionen gibt es in ACME nicht: Der Code oder das Ergebnis wird an jeder Stelle eingesetzt. SID-Dateien (<code>LoadSid</code>) werden gelesen und mit ihren Adressen eingetragen.</li>
 </ul>
 <h3>Grenzen</h3>
 <p>Nicht übersetzt werden: KickAss-Segmente, <code>.struct</code>, <code>.define</code>, <code>.disk</code>, <code>.file</code>, <code>LoadPicture</code>, <code>Hashtable</code> und Plugins, 64tass-Strukturen und längere Funktionen, eigene Zeichentabellen und der 65816. Solche Stellen erscheinen immer unter „Zu tun“.</p>`,
-    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.1</p>
+    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.2</p>
 <p>Übersetzt C64-Quelltexte zwischen ACME, 64tass und Kick Assembler, in alle Richtungen.</p><p>Done by IT-DUMMKOPFEN<br>MIT-Lizenz</p>
 <p><code>github.com/IT-DUMMKOPFEN/C64-ASM-CONV</code></p>
-<h3>Versionen</h3><ul><li><b>0.1</b> (Dezember 2026): erste Version. Alle sechs Richtungen, eingebundene Dateien, Byte-Vergleich, Verlauf, Deutsch und Englisch, Tag und Nacht.</li></ul>
+<h3>Versionen</h3><ul><li><b>0.2</b> (Dezember 2026): mit dem echten Kick Assembler 5.25 geprüft und verbessert. KickAss-Pseudokommandos mit <code>getType()</code>, Namensräume, Koala-Bilder, Dateien in Unterordnern, 64tass-Blöcke nach KickAss.</li><li><b>0.1</b> (Dezember 2026): erste Version. Alle sechs Richtungen, eingebundene Dateien, Byte-Vergleich, Verlauf, Deutsch und Englisch, Tag und Nacht.</li></ul>
 <h3>Die Assembler</h3><p>ACME von Marco Baye · 64tass von Zsolt Kajtár (soci) · Kick Assembler von Mads Nielsen<br>Sie sind nicht enthalten und gehören ihren Autoren.</p></div>`,
   },
   en: {
@@ -122,7 +122,7 @@ const I18N = {
 <p><b>Check</b> assembles the original and the translation with the assemblers on your computer and compares every byte. Under <b>Settings</b> you enter where <code>acme</code>, <code>64tass</code> and <code>KickAss.jar</code> are.</p>
 <h3>Notes</h3>
 <ul>
-<li><b class="error">To do</b>: the line could not be translated. It is in the result as a comment marked <code>TODO</code>.</li>
+<li><b class="error">To do</b>: the line could not be translated. The place is marked <code>TODO</code> in the result.</li>
 <li><b class="warn">Check</b>: translated, but please have a look.</li>
 <li><b class="info">Info</b>: something was solved in a different way than in the original.</li>
 </ul>
@@ -134,16 +134,16 @@ const I18N = {
 <ul>
 <li>Always call <b>64tass</b> with <code>-C -a</code>: <code>-C</code> makes names case-sensitive, <code>-a</code> converts text to PETSCII.</li>
 <li>Local labels get names of their own if they would exist twice in the target.</li>
-<li>Names that are taken in the target (such as <code>WHITE</code> in KickAss) get an underscore.</li>
+<li>Names that are taken in the target (such as <code>x</code> in 64tass) get an underscore.</li>
 <li>If an instruction has to stay 16 bits wide (<code>lda $0002</code> in ACME), this is written down explicitly.</li>
-<li>ACME has no functions like KickAss: the calculation or its result is inserted. SID files (<code>LoadSid</code>) are read and entered with their addresses.</li>
+<li>ACME has no pseudo commands or functions like KickAss: the code or the result is inserted at every place. SID files (<code>LoadSid</code>) are read and entered with their addresses.</li>
 </ul>
 <h3>Limits</h3>
 <p>Not translated: KickAss segments, <code>.struct</code>, <code>.define</code>, <code>.disk</code>, <code>.file</code>, <code>LoadPicture</code>, <code>Hashtable</code> and plugins, 64tass structures and longer functions, custom character tables and the 65816. Such places always appear under "To do".</p>`,
-    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.1</p>
+    info_html: `<div class="about"><img src="logo.png" class="about-logo" alt=""><h2>C64-ASM-CONV</h2><p class="v">Version 0.2</p>
 <p>Translates C64 sources between ACME, 64tass and Kick Assembler, in every direction.</p><p>Done by IT-DUMMKOPFEN<br>MIT License</p>
 <p><code>github.com/IT-DUMMKOPFEN/C64-ASM-CONV</code></p>
-<h3>Versions</h3><ul><li><b>0.1</b> (December 2026): first version. All six directions, included files, byte comparison, history, German and English, day and night.</li></ul>
+<h3>Versions</h3><ul><li><b>0.2</b> (December 2026): checked and improved with the real Kick Assembler 5.25. KickAss pseudo commands with <code>getType()</code>, namespaces, Koala pictures, files in subfolders, 64tass blocks to KickAss.</li><li><b>0.1</b> (December 2026): first version. All six directions, included files, byte comparison, history, German and English, day and night.</li></ul>
 <h3>The assemblers</h3><p>ACME by Marco Baye · 64tass by Zsolt Kajtár (soci) · Kick Assembler by Mads Nielsen<br>They are not included and belong to their authors.</p></div>`,
   },
 };

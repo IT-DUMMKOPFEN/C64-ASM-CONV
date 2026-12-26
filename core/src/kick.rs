@@ -252,9 +252,6 @@ fn op(b: &mut Braces, s: &str, line: usize, extra: &mut Vec<Stmt>) -> K {
             if !p.end() {
                 return Err(p.rest());
             }
-            if p.lohi_doubt {
-                b.doubt(line);
-            }
             return Ok((
                 Kind::Instr {
                     mn,
@@ -532,6 +529,10 @@ fn directive(b: &mut Braces, s: &str, line: usize, extra: &mut Vec<Stmt>) -> K {
                 .strip_prefix("var ")
                 .map(|r| (r.to_string(), AssignKind::Var))
                 .unwrap_or((arg.clone(), AssignKind::Set));
+            // ".eval check(x)" only calls a function
+            if a.1 == AssignKind::Set && matches!(b.ex(&a.0, line), Ok(Expr::Call(..))) {
+                return Ok((Kind::Drop(s.into()), None));
+            }
             let (n, expr) = assignment(b, &a.0, line)?;
             Ok((
                 Kind::Assign {
@@ -588,10 +589,13 @@ fn directive(b: &mut Braces, s: &str, line: usize, extra: &mut Vec<Stmt>) -> K {
             let mut p = P::new(&v, Dialect::Kick, b.pr.enc);
             p.i = k;
             p.ws();
-            if p.peek() == '@' {
+            let at = if p.peek() == '@' {
                 p.i += 1;
-            }
-            let n = p.ident();
+                "@"
+            } else {
+                ""
+            };
+            let n = format!("{}{}", at, p.ident());
             let r = p.rest();
             let pr = if name == "macro" {
                 params(&paren_split(&r).ok_or("(")?.0, ',')
@@ -615,16 +619,19 @@ fn directive(b: &mut Braces, s: &str, line: usize, extra: &mut Vec<Stmt>) -> K {
             let mut p = P::new(&v, Dialect::Kick, b.pr.enc);
             p.i = k;
             p.ws();
-            if p.peek() == '@' {
+            let at = if p.peek() == '@' {
                 p.i += 1;
-            }
-            let n = p.ident();
+                "@"
+            } else {
+                ""
+            };
+            let n = format!("{}{}", at, p.ident());
             let pr = params(&paren_split(&p.rest()).ok_or("(")?.0, ',');
             let (body, c) = body_or_single(b, "", line)?;
-            let mut v: Vec<Stmt> = body
+            let v: Vec<Stmt> = body
                 .stmts
                 .into_iter()
-                .filter(|s| !matches!(s.kind, Kind::Empty))
+                .filter(|s| !matches!(s.kind, Kind::Empty | Kind::Drop(_)))
                 .collect();
             if v.len() == 1 {
                 if let Kind::Return(e) = &v[0].kind {
@@ -641,7 +648,6 @@ fn directive(b: &mut Braces, s: &str, line: usize, extra: &mut Vec<Stmt>) -> K {
                     ));
                 }
             }
-            v.retain(|s| !matches!(s.kind, Kind::Drop(_)));
             Ok((
                 Kind::Func {
                     name: n,
@@ -785,35 +791,26 @@ fn directive(b: &mut Braces, s: &str, line: usize, extra: &mut Vec<Stmt>) -> K {
         }
         "enum" => {
             let t = b.group_text();
-            let mut last: Option<Expr> = None;
+            // names without a value are counted on their own: {A, B=5, C} gives 0, 5, 1
+            let mut count = 0;
             for x in split_top(&t, ',') {
                 let (n, e) = match x.split_once('=') {
                     Some((n, e)) => (n.trim().to_string(), b.ex(e, line)?),
-                    None => (
-                        x.trim().to_string(),
-                        match &last {
-                            None => Expr::int(0),
-                            Some(Expr::Num { v, .. }) => Expr::int(*v as i64 + 1),
-                            Some(e) => Expr::bin(BinOp::Add, e.clone(), Expr::int(1)),
-                        },
-                    ),
+                    None => {
+                        count += 1;
+                        (x.trim().to_string(), Expr::int(count - 1))
+                    }
                 };
                 if n.is_empty() {
                     continue;
                 }
-                last = Some(e.clone());
-                extra.push(b.stmt(
-                    line,
-                    true,
-                    "",
-                    vec![],
-                    Kind::Assign {
-                        name: n,
-                        id: None,
-                        expr: e,
-                        kind: AssignKind::Const,
-                    },
-                ));
+                let kind = Kind::Assign {
+                    name: n,
+                    id: None,
+                    expr: e,
+                    kind: AssignKind::Const,
+                };
+                extra.push(b.stmt(line, true, "", vec![], kind));
             }
             Ok((Kind::Empty, None))
         }

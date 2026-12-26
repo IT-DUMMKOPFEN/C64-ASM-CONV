@@ -1,0 +1,6 @@
+.label start=$4000 {
+}
+.label irq=$401c {
+}
+.label wave=$402c
+.label table=$4037

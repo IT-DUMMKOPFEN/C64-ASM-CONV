@@ -33,25 +33,31 @@ pub fn code(e: Enc, c: char) -> Option<u8> {
             b'`' => Some(0x40),
             _ => Some(b),
         },
-        Enc::TassNone | Enc::KickPetMixed => match b {
+        Enc::KickPetMixed => Some(match b {
+            _ if lower => b - 0x20,
+            _ if upper => b + 0x80,
+            _ => b,
+        }),
+        Enc::KickPetUpper => Some(b),
+        Enc::KickScrMixed => Some(match b {
+            _ if lower => b - 0x60,
+            b'@' | b'[' | b']' => b - 0x40,
+            _ => b,
+        }),
+        Enc::KickScrUpper => Some(match b {
+            _ if upper => b - 0x40,
+            b'@' | b'[' | b']' => b - 0x40,
+            _ => b,
+        }),
+        Enc::TassNone => match b {
             _ if lower => Some(b - 0x20),
             _ if upper => Some(b + 0x80),
             b'@' | b'[' | b']' => Some(b),
             _ => None,
         },
-        Enc::TassScreen | Enc::KickScrMixed => match b {
+        Enc::TassScreen => match b {
             _ if lower => Some(b - 0x60),
             _ if upper => Some(b),
-            b'@' | b'[' | b']' => Some(b - 0x40),
-            _ => None,
-        },
-        Enc::KickPetUpper => match b {
-            _ if upper => Some(b),
-            b'@' | b'[' | b']' => Some(b),
-            _ => None,
-        },
-        Enc::KickScrUpper => match b {
-            _ if upper => Some(b - 0x40),
             b'@' | b'[' | b']' => Some(b - 0x40),
             _ => None,
         },

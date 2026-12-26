@@ -443,25 +443,14 @@ impl<'p, 'a> Braces<'p, 'a> {
         self.pr.msg(Level::Info, f, line, de, en);
     }
 
-    pub fn ex(&mut self, s: &str, line: usize) -> Result<Expr, String> {
+    pub fn ex(&mut self, s: &str, _line: usize) -> Result<Expr, String> {
         let v = chars(s);
         let mut p = P::new(&v, self.pr.d, self.pr.enc);
         let e = p.expr()?;
         if !p.end() {
             return Err(format!("'{}'", p.rest()));
         }
-        if p.lohi_doubt {
-            self.doubt(line);
-        }
         Ok(e)
-    }
-
-    pub fn doubt(&mut self, line: usize) {
-        self.info(
-            line,
-            "„<“ oder „>“ vor einer Rechnung ohne Klammern: gelesen als Low-/High-Byte der ganzen Rechnung.",
-            "\"<\" or \">\" in front of a calculation without brackets: read as low/high byte of the whole calculation.",
-        );
     }
 
     pub fn list(&mut self, s: &str, line: usize) -> Result<Vec<Expr>, String> {
