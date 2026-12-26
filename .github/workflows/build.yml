@@ -130,6 +130,45 @@ jobs:
           esac
           ls -l dist
 
+      - name: Check that the packages contain working assemblers
+        shell: bash
+        run: |
+          set -euo pipefail
+          # $1 folder of the programs, $2 folder of ACME_Lib and licenses, $3 suffix
+          check() {
+            local bin="$1" res="$2" e="${3:-}"
+            test -f "$res/licenses/ACME-GPL-2.0.txt"
+            test -f "$res/licenses/64tass-GPL-2.0.txt"
+            printf '\t!source <cbm/c64/vic.a>\n\t* = $0801\n\tsta vic_cborder\n' > t.asm
+            ACME="$res/ACME_Lib" "$bin/asmconv-acme$e" -f cbm -o t.prg t.asm
+            printf '\t* = $0801\n\tsta $d020\n' > u.asm
+            "$bin/asmconv-64tass$e" -q -C -a -o u.prg u.asm
+            cmp t.prg u.prg
+            echo "ok: $bin"
+          }
+          case "${{ matrix.os }}" in
+            Linux)
+              dpkg -x dist/*.deb x-deb
+              check x-deb/usr/bin "$PWD/x-deb/usr/lib/C64-ASM-CONV"
+              mkdir x-tar && tar -xzf dist/*_App.tar.gz -C x-tar
+              check x-tar/C64-ASM-CONV "$PWD/x-tar/C64-ASM-CONV"
+              chmod +x dist/*.AppImage && dist/*.AppImage --appimage-extract > /dev/null
+              check squashfs-root/usr/bin "$PWD/squashfs-root/usr/lib/C64-ASM-CONV"
+              ;;
+            macOS)
+              hdiutil attach -nobrowse -mountpoint "$PWD/x-dmg" dist/*.dmg > /dev/null
+              A="$PWD/x-dmg/C64-ASM-CONV.app/Contents"
+              check "$A/MacOS" "$A/Resources"
+              lipo -archs "$A/MacOS/asmconv-acme" "$A/MacOS/asmconv-64tass" "$A/MacOS/c64-asm-conv" || file "$A"/MacOS/*
+              hdiutil detach "$PWD/x-dmg" > /dev/null
+              ;;
+            Windows)
+              7z x -y -ox-exe dist/*_Setup.exe > /dev/null
+              find x-exe -maxdepth 2 | head -40
+              check x-exe "$PWD/x-exe" .exe
+              ;;
+          esac
+
       - uses: actions/upload-artifact@v4
         with:
           name: C64-ASM-CONV-${{ matrix.label }}
